@@ -1,6 +1,9 @@
 import { returnRoute } from "@/lib/google";
+import { commentRoute } from "@/lib/links";
+import { resetRoute } from "@/lib/reset-link";
 
-/** Google's return link carries a one-time code. Take it out before the link becomes a route. */
+/** Links that carry a one-time code lose it here, before they become a route. The rest open as they are. */
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }) {
-  return returnRoute(path, initial);
+  const route = returnRoute(path, initial);
+  return route === path ? commentRoute(resetRoute(path)) : route;
 }

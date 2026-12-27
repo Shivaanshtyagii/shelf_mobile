@@ -7,12 +7,14 @@ const { environment, problems } = readEnvironment({
   EXPO_PUBLIC_WEB_URL: process.env.EXPO_PUBLIC_WEB_URL,
   EXPO_PUBLIC_PROXY_BEARER: process.env.EXPO_PUBLIC_PROXY_BEARER,
   EXPO_PUBLIC_GOOGLE_AUTH: process.env.EXPO_PUBLIC_GOOGLE_AUTH,
+  EXPO_PUBLIC_GOOGLE_PLACES: process.env.EXPO_PUBLIC_GOOGLE_PLACES,
+  EXPO_PUBLIC_GOOGLE_MAPS_KEY: process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY,
 }, __DEV__);
 
 // Refuse to start rather than send an account or a file to the wrong place. `npm run check-env` finds this before a build.
 if (problems.length) throw new Error("ShelfHub settings need fixing. " + problems.join(" "));
 
-export const { apiUrl, authUrl, webUrl, memberGap, googleAuth } = environment;
+export const { apiUrl, authUrl, webUrl, memberGap, googleAuth, googlePlaces, googleMapsKey } = environment;
 
 /** What to tell someone who can't sign in, in words that don't blame them. */
 export const memberGapText = memberGap === "auth-url"

@@ -6,6 +6,8 @@ export type PickupStatus = "REQUESTED" | "ACCEPTED" | "DECLINED" | "COLLECTED" |
 export type Pickup = {
   id: string; listingId: string; listingTitle: string; buyerId: string; sellerId: string; status: PickupStatus;
   meetingLocation: string | null; meetingTime: string | null;
+  /** Where the item is offered. An API from before this app leaves both out. */
+  pickupLocation?: string | null; pickupPlaceId?: string | null;
 };
 
 const key = ["pickups"];

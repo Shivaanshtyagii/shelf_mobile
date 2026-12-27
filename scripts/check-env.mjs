@@ -46,7 +46,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   }
   const { environment, sources, warnings, problems } = checkEnv(mode);
   console.log(`ShelfHub ${mode} settings`);
-  for (const name of ["API_URL", "AUTH_URL", "WEB_URL", "PROXY_BEARER", "GOOGLE_AUTH"].map(part => "EXPO_PUBLIC_" + part)) {
+  for (const name of ["API_URL", "AUTH_URL", "WEB_URL", "PROXY_BEARER", "GOOGLE_AUTH", "GOOGLE_PLACES", "GOOGLE_MAPS_KEY"].map(part => "EXPO_PUBLIC_" + part)) {
     console.log(`  ${name.padEnd(26)} ${sources[name] ? "set in " + sources[name] : "not set, using the default"}`);
   }
   for (const warning of warnings) console.warn("Warning: " + warning);

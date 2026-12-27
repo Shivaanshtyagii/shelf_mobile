@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/lib/api";
 import { ApiError, message } from "@/lib/errors";
+import { scanFile } from "@/lib/moderation";
 import { pickPhotos } from "@/lib/pick-files";
 import { useSignedIn } from "@/lib/session";
 import { uploadFile } from "@/lib/uploads";
@@ -54,9 +55,9 @@ function PublicName({ member }: { member: Member }) {
     mutationFn: async () => {
       const [file] = await pickPhotos(1);
       if (!file) return false;
-      const assetId = await uploadFile(file, {});
-      // Nothing on this phone has looked at the picture, so ask for a person to.
-      await api("/account/profile/photo", { method: "PUT", body: { assetId, clientFlagHint: true } });
+      const signal = await scanFile(file);
+      const assetId = await uploadFile(file, { signal });
+      await api("/account/profile/photo", { method: "PUT", body: { assetId, clientFlagHint: signal.clientFlagHint } });
       return true;
     },
     onSuccess: sent => { if (sent) showToast("Photo sent. It appears once it’s been checked."); },

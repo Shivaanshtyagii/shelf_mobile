@@ -1,12 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRouter, type Href } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { BuddySetting } from "@/features/buddy/buddy-tip";
 import { useCounts } from "@/features/listings/data";
 import { useUnread } from "@/features/messages/data";
+import { OwnAvatar } from "@/features/messages/peer-avatar";
 import { message } from "@/lib/errors";
 import { count } from "@/lib/format";
 import { sendEmailCode, useSignedIn } from "@/lib/session";
-import { Avatar } from "@/ui/avatar";
 import { Button, Divider } from "@/ui/controls";
 import { showToast, Skeleton } from "@/ui/feedback";
 import { Icon } from "@/ui/icon";
@@ -36,11 +37,11 @@ export function You() {
       <View style={styles.column}>
         <Text variant="title" accessibilityRole="header">You</Text>
         {!signedIn ? (
-          <SignInNotice title="Join the conversation">Share, save and discuss notes with your ShelfHub account.</SignInNotice>
+          <><SignInNotice title="Join the conversation">Share, save and discuss notes with your ShelfHub account.</SignInNotice><BuddySetting /></>
         ) : (
           <>
             <View style={styles.member}>
-              {member.data ? <Avatar name={member.data.displayName} size={64} /> : <Skeleton width={64} height={64} round={32} />}
+              {member.data ? <OwnAvatar name={member.data.displayName} photo={member.data.photoAssetId} size={64} /> : <Skeleton width={64} height={64} round={32} />}
               <View style={styles.name}>
                 {member.data ? (
                   <><Text variant="heading">{member.data.displayName}</Text><Text variant="meta" selectable>{member.data.email}</Text></>
@@ -55,7 +56,8 @@ export function You() {
               </View>
             )}
             <Button title="Share notes" onPress={() => router.push("/upload")} />
-            <Menu memberId={member.data?.id} />
+            <Menu memberId={member.data?.id} moderator={member.data?.role === "MODERATOR"} />
+            <BuddySetting />
             <Button title="Sign out" quiet busy={signOut.isPending} onPress={() => signOut.mutate()} />
           </>
         )}
@@ -65,7 +67,7 @@ export function You() {
 }
 
 /** Numbers are extra here. A row still opens its screen when they don't load, and that screen explains the fault. */
-function Menu({ memberId }: { memberId?: string }) {
+function Menu({ memberId, moderator }: { memberId?: string; moderator: boolean }) {
   const counts = useCounts().data;
   const unread = useUnread().data;
   const college = useCollege().data;
@@ -76,6 +78,7 @@ function Menu({ memberId }: { memberId?: string }) {
     ["Edit profile", "/profile", undefined],
     ["College", "/college", college?.status === "VERIFIED" ? "Verified" : college && "Not verified"],
   ];
+  if (moderator) rows.push(["Moderation", "/moderation", undefined]);
   if (memberId) rows.unshift(["Public profile", `/members/${memberId}`, counts && count(counts.followers, "follower")]);
   return (
     <View>

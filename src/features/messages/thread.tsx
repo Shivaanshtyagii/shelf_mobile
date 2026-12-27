@@ -3,17 +3,18 @@ import { Stack } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { MembersOnly } from "@/features/account/members-only";
+import { useMember } from "@/features/account/session";
 import { usePickups } from "@/features/pickup/data";
+import { PickupList } from "@/features/pickup/pickup-list";
 import { message } from "@/lib/errors";
 import { count } from "@/lib/format";
 import { messageFile } from "@/lib/note-files";
 import { pickDocument } from "@/lib/pick-files";
 import { attachmentTypes, limits, type Attachment } from "@/lib/uploads";
-import { Avatar } from "@/ui/avatar";
-import { Button, Divider, IconButton } from "@/ui/controls";
+import { Button, Chip, Divider, IconButton } from "@/ui/controls";
 import { dockInput, useDockPadding } from "@/ui/dock";
 import { Notice, showToast } from "@/ui/feedback";
 import { Failure, Loading } from "@/ui/page";
@@ -21,7 +22,8 @@ import { RowLink } from "@/ui/row-link";
 import { Text } from "@/ui/text";
 import { colors, gutter, inputTint, readingWidth, space } from "@/ui/theme";
 import { useHistory, useMarkRead, usePerson, useSendMessage } from "./data";
-import { receipt, type Entry } from "./entries";
+import { hidesUnread, receipt, type Entry } from "./entries";
+import { PeerAvatar } from "./peer-avatar";
 
 export function Thread({ peer }: { peer: string }) {
   return <MembersOnly title="Messages" reason="Sign in to talk to other students."><Conversation peer={peer} /></MembersOnly>;
@@ -33,7 +35,11 @@ function Conversation({ peer }: { peer: string }) {
   const entries = history.data?.entries ?? [];
   const person = usePerson(peer, history.isSuccess && entries.length === 0);
   const pickups = usePickups(peer).data?.filter(pickup => pickup.status === "REQUESTED" || pickup.status === "ACCEPTED") ?? [];
-  useMarkRead(peer, entries, history.focused);
+  useMarkRead(peer, history.data, history.focused);
+  const viewer = useMember().data?.id;
+  const { height } = useWindowDimensions();
+  const [showPickups, setShowPickups] = useState(false);
+  const [suggestion, setSuggestion] = useState<{ text: string }>();
   const name = entries[0]?.peer_name ?? entries.find(entry => !entry.outgoing)?.display_name ?? person.data?.displayName ?? "";
 
   return (
@@ -42,11 +48,19 @@ function Conversation({ peer }: { peer: string }) {
       <View style={styles.screen} onTouchStart={history.touched}>
         {name !== "" && (
           <RowLink href={`/members/${peer}`} style={styles.person} accessibilityLabel={`${name}, profile`}>
-            <Avatar name={name} />
+            <PeerAvatar name={name} peer={peer} photo={entries[0]?.peer_photo_asset_id ?? person.data?.photoAssetId} />
             <Text variant="heading" numberOfLines={1} style={styles.flex}>{name}</Text>
           </RowLink>
         )}
-        {pickups.length > 0 && <RowLink href="/activity" style={styles.person}><Text variant="label" color={colors.leaf}>{count(pickups.length, "pickup")} in progress</Text></RowLink>}
+        {pickups.length > 0 && viewer && (
+          <View style={styles.pickups}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.quick}>
+              <Chip label={`${count(pickups.length, "pickup")} in progress`} selected={showPickups} onPress={() => setShowPickups(!showPickups)} />
+              {["Can we meet at the library?", "What time works for you?"].map(text => <Chip key={text} label={text} onPress={() => setSuggestion({ text })} />)}
+            </ScrollView>
+            {showPickups && <ScrollView style={{ maxHeight: height * 0.42 }} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.pickupList}><PickupList pickups={pickups} viewer={viewer} /></ScrollView>}
+          </View>
+        )}
         <Divider />
         {history.isRefetchError && <Text variant="meta" style={styles.notice}>{message(history.error)}</Text>}
         {history.isPending || history.isLoadingError ? <View style={[styles.flex, styles.notice]}><Loading query={history} title="This conversation didn’t load" /></View>
@@ -54,11 +68,11 @@ function Conversation({ peer }: { peer: string }) {
           : entries.length === 0 ? <View style={styles.flex}><Notice title="Say hello">Your messages are only between the two of you.</Notice></View>
           : (
             <FlatList inverted style={styles.flex} data={entries} keyExtractor={entry => String(entry.id)} contentContainerStyle={styles.messages} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
-              ListFooterComponent={history.data?.more ? <Button title="Earlier messages" quiet busy={history.older.isPending} onPress={() => history.older.mutate()} /> : undefined}
+              ListFooterComponent={history.data?.more ? <Button title={hidesUnread(history.data) ? "Earlier unread messages" : "Earlier messages"} quiet busy={history.older.isPending} onPress={() => history.older.mutate()} /> : undefined}
               renderItem={({ item }) => <Bubble entry={item} />} />
           )}
       </View>
-      {!person.isError && <Composer peer={peer} />}
+      {!person.isError && <Composer peer={peer} suggestion={suggestion} />}
     </KeyboardAvoidingView>
   );
 }
@@ -79,10 +93,16 @@ function Bubble({ entry }: { entry: Entry }) {
   );
 }
 
-function Composer({ peer }: { peer: string }) {
+/** A `suggestion` fills the box, so it can still be changed before it is sent. */
+function Composer({ peer, suggestion }: { peer: string; suggestion?: { text: string } }) {
   const dockPadding = useDockPadding();
   const [text, setText] = useState("");
   const [file, setFile] = useState<Attachment>();
+  const [used, setUsed] = useState(suggestion);
+  if (used !== suggestion) {
+    setUsed(suggestion);
+    if (suggestion) setText(text.trim() ? `${text.trim()} ${suggestion.text}` : suggestion.text);
+  }
   const send = useSendMessage(peer);
   const pick = useMutation({
     mutationFn: () => pickDocument(attachmentTypes, limits.messagePdf),
@@ -122,6 +142,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   flex: { flex: 1 },
   person: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 52, paddingHorizontal: gutter, paddingVertical: space.sm },
+  pickups: { paddingBottom: space.sm },
+  quick: { gap: space.sm, paddingHorizontal: gutter },
+  pickupList: { paddingHorizontal: gutter },
   notice: { paddingHorizontal: gutter, paddingVertical: space.sm },
   messages: { width: "100%", maxWidth: readingWidth, alignSelf: "center", gap: space.sm, padding: gutter },
   bubble: { maxWidth: "84%", gap: space.xs, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, borderCurve: "continuous" },

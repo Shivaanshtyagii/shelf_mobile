@@ -1,4 +1,5 @@
-import { StyleSheet, View } from "react-native";
+import { useRef } from "react";
+import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import Animated, { FadeInUp } from "react-native-reanimated";
 import { compact, count, relative } from "@/lib/format";
 import { Avatar } from "@/ui/avatar";
@@ -8,27 +9,33 @@ import { HeartButton } from "@/ui/heart-button";
 import { Icon } from "@/ui/icon";
 import { PressableScale } from "@/ui/pressable-scale";
 import { Text } from "@/ui/text";
-import { colors, column, motion, space } from "@/ui/theme";
+import { colors, column, motion, radius, space } from "@/ui/theme";
 import { mentionPieces, type Comment, type Person, type Thread } from "./thread";
 
 export type CommentActions = {
   onLike: (comment: Comment) => void;
   onReply: (comment: Comment, pageY: number) => void;
   onMore: (comment: Comment) => void;
+  onShare: (comment: Comment) => void;
+  /** With a member's id, or the username someone mentioned. */
+  onProfile: (member: string) => void;
 };
 
 type ThreadProps = CommentActions & {
   thread: Thread; people: Record<string, Person>; canManage: (comment: Comment) => boolean;
   expanded: boolean; revealing: boolean; onToggle: (rootId: string) => void;
+  /** The comment a link points to, and where it ended up on screen. */
+  shared?: string; onSharedLayout?: (node: ViewInstance) => void;
 };
 
 const reveal = FadeInUp.duration(200).easing(motion.outEasing);
 
 /** One list item: a comment and, when open, its replies. */
-export function CommentThread({ thread: { root, replies }, people, canManage, expanded, revealing, onToggle, ...actions }: ThreadProps) {
+export function CommentThread({ thread: { root, replies }, people, canManage, expanded, revealing, onToggle, shared, onSharedLayout, ...actions }: ThreadProps) {
+  const mark = (id: string) => id === shared ? { shared: true, onSharedLayout } : undefined;
   return (
     <View style={styles.thread}>
-      <CommentView comment={root} person={people[root.authorId]} manageable={canManage(root)} size={36} {...actions} />
+      <CommentView comment={root} person={people[root.authorId]} manageable={canManage(root)} size={36} {...mark(root.id)} {...actions} />
       {replies.length > 0 && (
         <PressableScale onPress={() => onToggle(root.id)} accessibilityState={{ expanded }} style={styles.toggle}>
           <View style={[styles.chevron, expanded && styles.chevronOpen]}><Icon name="chevron" size={16} color={colors.leaf} /></View>
@@ -41,7 +48,7 @@ export function CommentThread({ thread: { root, replies }, people, canManage, ex
         // Only plays for the thread that was just tapped. Rows scrolling back into view stay still.
         <Animated.View entering={revealing ? reveal : undefined} style={styles.replies}>
           {replies.map(reply => (
-            <CommentView key={reply.id} comment={reply} person={people[reply.authorId]} manageable={canManage(reply)} size={28} {...actions} />
+            <CommentView key={reply.id} comment={reply} person={people[reply.authorId]} manageable={canManage(reply)} size={28} {...mark(reply.id)} {...actions} />
           ))}
         </Animated.View>
       )}
@@ -49,21 +56,28 @@ export function CommentThread({ thread: { root, replies }, people, canManage, ex
   );
 }
 
-function CommentView({ comment, person, manageable, size, onLike, onReply, onMore }: CommentActions & {
-  comment: Comment; person?: Person; manageable: boolean; size: number;
+function CommentView({ comment, person, manageable, size, shared = false, onSharedLayout, onLike, onReply, onMore, onShare, onProfile }: CommentActions & {
+  comment: Comment; person?: Person; manageable: boolean; size: number; shared?: boolean; onSharedLayout?: (node: ViewInstance) => void;
 }) {
   const name = person?.displayName ?? "ShelfHub member";
+  const view = useRef<ViewInstance>(null);
+  const openAuthor = () => onProfile(comment.authorId);
   return (
-    <View style={[styles.comment, comment.sending && styles.sending]}>
-      <Avatar name={name} photo={person?.photo} size={size} />
+    <View ref={view} style={[styles.comment, comment.sending && styles.sending]} onLayout={() => { if (shared && view.current) onSharedLayout?.(view.current); }}>
+      {shared && <Animated.View style={[styles.highlight, glow]} pointerEvents="none" />}
+      {/* The name beside it is the same link, so a screen reader hears it once. */}
+      <Pressable disabled={!person} onPress={openAuthor} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.avatar}>
+        <Avatar name={name} photo={person?.photo} size={size} />
+      </Pressable>
       <View style={styles.text}>
         <View style={styles.byline}>
-          <Text variant="label" numberOfLines={1} style={styles.name}>{name}</Text>
+          <Text variant="label" numberOfLines={1} style={styles.name} suppressHighlighting
+            {...person && { onPress: openAuthor, accessibilityRole: "link", accessibilityLabel: `${name}, profile` }}>{name}</Text>
           <Text variant="meta">{comment.sending ? "Sending" : relative(comment.createdAt)}{comment.updatedAt !== comment.createdAt ? ", edited" : ""}</Text>
         </View>
         <Text selectable style={styles.content}>
           {mentionPieces(comment.content, comment.mentions).map((piece, index) =>
-            piece.mention ? <Text key={index} color={colors.leaf} style={styles.mention}>{piece.text}</Text> : piece.text)}
+            piece.mention ? <Text key={index} color={colors.leaf} style={styles.mention} accessibilityRole="link" onPress={() => onProfile(piece.text.slice(1).toLowerCase())}>{piece.text}</Text> : piece.text)}
         </Text>
         {/* Keeps its height while sending, so nothing moves when the actions arrive. */}
         <View style={styles.actions}>
@@ -72,6 +86,9 @@ function CommentView({ comment, person, manageable, size, onLike, onReply, onMor
               <HeartButton key={comment.id} size={17} liked={comment.isLikedByCurrentUser} likes={comment.likesCount} subject={`comment by ${name}`} onPress={() => onLike(comment)} />
               <PressableScale onPress={event => onReply(comment, event.nativeEvent.pageY)} hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }} accessibilityLabel={`Reply to ${name}`} style={styles.reply}>
                 <Text variant="meta" style={styles.replyLabel}>Reply</Text>
+              </PressableScale>
+              <PressableScale onPress={() => onShare(comment)} hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }} accessibilityLabel={`Share comment by ${name}`} style={styles.reply}>
+                <Text variant="meta" style={styles.replyLabel}>Share</Text>
               </PressableScale>
               <View style={styles.spacer} />
               {manageable && <IconButton name="more" label={`More for comment by ${name}`} color={colors.muted} onPress={() => onMore(comment)} />}
@@ -108,10 +125,17 @@ export function CommentSkeleton() {
 
 const indent = 36 + space.md;
 
+/** Marks a comment opened from a link, then fades. It is a colour, so it also suits reduced motion. */
+const glow = {
+  animationName: { from: { opacity: 1 }, "60%": { opacity: 1 }, to: { opacity: 0 } }, animationDuration: 3200, animationFillMode: "forwards",
+} as const;
+
 const styles = StyleSheet.create({
   thread: { ...column, paddingVertical: space.sm },
   comment: { flexDirection: "row", gap: space.md },
   sending: { opacity: 0.55 },
+  highlight: { position: "absolute", top: -space.sm, bottom: 0, left: -space.sm, right: -space.sm, borderRadius: radius.control, backgroundColor: colors.sageSoft },
+  avatar: { alignSelf: "flex-start" },
   text: { flex: 1 },
   byline: { flexDirection: "row", alignItems: "baseline", gap: space.sm },
   name: { flexShrink: 1 },

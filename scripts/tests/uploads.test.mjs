@@ -14,7 +14,7 @@ beforeEach(() => { mock.faults.dropEtag = false; });
 const puts = () => mock.seen.requests.filter(request => request.method === "PUT" && request.path.startsWith("/storage/")).length;
 const code = wanted => error => error instanceof ApiError && error.code === wanted;
 
-test("a small PDF goes through the API, and a photo says no classifier has seen it", async () => {
+test("a small PDF goes through the API, and a photo that wasn't looked at says so", async () => {
   const progress = [];
   const id = await uploadFile(pdfFile(), {}, { onProgress: sent => progress.push(sent) });
   assert.equal(mock.files.get(id).kind, "PDF");

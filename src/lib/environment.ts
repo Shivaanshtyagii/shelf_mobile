@@ -5,6 +5,8 @@ export type PublicEnv = {
   EXPO_PUBLIC_WEB_URL?: string;
   EXPO_PUBLIC_PROXY_BEARER?: string;
   EXPO_PUBLIC_GOOGLE_AUTH?: string;
+  EXPO_PUBLIC_GOOGLE_PLACES?: string;
+  EXPO_PUBLIC_GOOGLE_MAPS_KEY?: string;
 };
 
 export type Environment = {
@@ -14,6 +16,9 @@ export type Environment = {
   /** Why member actions are off in this build, or undefined when they work. */
   memberGap: "auth-url" | "proxy-bearer" | undefined;
   googleAuth: boolean;
+  /** Address suggestions. Off unless they are switched on and have a key, because Google charges for them. */
+  googlePlaces: boolean;
+  googleMapsKey: string | undefined;
 };
 
 const productionHost = "shelfhub.in";
@@ -53,9 +58,14 @@ export function readEnvironment(env: PublicEnv, development: boolean): { environ
   const rawAuthUrl = env.EXPO_PUBLIC_AUTH_URL?.trim();
   const authUrl = rawAuthUrl ? address("EXPO_PUBLIC_AUTH_URL", rawAuthUrl, development, problems) : undefined;
 
-  for (const name of ["EXPO_PUBLIC_PROXY_BEARER", "EXPO_PUBLIC_GOOGLE_AUTH"] as const) {
+  for (const name of ["EXPO_PUBLIC_PROXY_BEARER", "EXPO_PUBLIC_GOOGLE_AUTH", "EXPO_PUBLIC_GOOGLE_PLACES"] as const) {
     if (env[name] && env[name] !== "true" && env[name] !== "false") problems.push(`${name} must be true or false.`);
   }
+
+  const googlePlaces = env.EXPO_PUBLIC_GOOGLE_PLACES === "true";
+  const googleMapsKey = env.EXPO_PUBLIC_GOOGLE_MAPS_KEY?.trim() || undefined;
+  if (googlePlaces && !googleMapsKey) problems.push("EXPO_PUBLIC_GOOGLE_PLACES needs EXPO_PUBLIC_GOOGLE_MAPS_KEY.");
+  if (googleMapsKey && !/^AIza[\w-]{35}$/.test(googleMapsKey)) problems.push("EXPO_PUBLIC_GOOGLE_MAPS_KEY is not a Google Maps browser or app key.");
 
   let proxied = false;
   if (!problems.length) {
@@ -70,7 +80,7 @@ export function readEnvironment(env: PublicEnv, development: boolean): { environ
 
   const memberGap = !authUrl ? "auth-url" : proxied && env.EXPO_PUBLIC_PROXY_BEARER !== "true" ? "proxy-bearer" : undefined;
   return {
-    environment: { apiUrl, authUrl, webUrl, memberGap, googleAuth: !memberGap && env.EXPO_PUBLIC_GOOGLE_AUTH === "true" },
+    environment: { apiUrl, authUrl, webUrl, memberGap, googleAuth: !memberGap && env.EXPO_PUBLIC_GOOGLE_AUTH === "true", googlePlaces, googleMapsKey },
     problems,
   };
 }

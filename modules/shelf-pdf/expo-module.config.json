@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "apple"],
+  "apple": {
+    "modules": ["ShelfPdfModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.shelfpdf.ShelfPdfModule"]
+  }
+}

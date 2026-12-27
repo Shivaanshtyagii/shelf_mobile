@@ -1,4 +1,5 @@
-import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/react-query";
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import { patchQueries as update } from "../../lib/patch-queries";
 import type { Card, ListingPage } from "../listings/model";
 
 export type Likes = { likes: number; liked: boolean };
@@ -22,15 +23,6 @@ export function withLikes<T extends Likes>(item: T, { likes, liked }: Likes): T 
 /** An API that predates these fields leaves them out of a note's activity. */
 export function hasLikes(activity?: Partial<Likes>): activity is Likes {
   return typeof activity?.likes === "number" && typeof activity.liked === "boolean";
-}
-
-function update<T>(client: QueryClient, queryKey: QueryKey, patch: (data: T) => T) {
-  for (const query of client.getQueryCache().findAll({ queryKey })) {
-    const data = query.state.data as T | undefined;
-    const next = data && patch(data);
-    // Keep the old age, or a like would put off the next refresh of everything else in the feed.
-    if (next && next !== data) client.setQueryData(query.queryKey, next, { updatedAt: query.state.isInvalidated ? 0 : query.state.dataUpdatedAt });
-  }
 }
 
 function patchCard(card: Card, change: Change): Card {

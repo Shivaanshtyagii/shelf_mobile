@@ -18,13 +18,13 @@ export function Button({ title, icon, onPress, quiet = false, busy = false, disa
 }
 
 /** `settled` is for a choice already made, like Following: it steps back where a selected filter stands out. */
-export function Chip({ label, selected = false, settled = false, removable = false, onPress }: {
-  label: string; selected?: boolean; settled?: boolean; removable?: boolean; onPress: () => void;
+export function Chip({ label, accessibilityLabel = label, selected = false, settled = false, removable = false, onPress }: {
+  label: string; accessibilityLabel?: string; selected?: boolean; settled?: boolean; removable?: boolean; onPress: () => void;
 }) {
   const color = selected ? colors.paper : settled ? colors.muted : colors.shelf;
   return (
     <PressableScale onPress={onPress} hitSlop={{ top: 6, bottom: 6 }} accessibilityState={{ selected: selected || settled }}
-      accessibilityLabel={removable ? "Remove filter " + label : label} style={[styles.chip, selected && styles.chipSelected, settled && styles.chipSettled]}>
+      accessibilityLabel={removable ? "Remove filter " + label : accessibilityLabel} style={[styles.chip, selected && styles.chipSelected, settled && styles.chipSettled]}>
       <Text variant="label" color={color} numberOfLines={1} style={styles.chipLabel}>{label}</Text>
       {removable && <Icon name="close" size={14} color={color} />}
     </PressableScale>

@@ -4,25 +4,26 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { MembersOnly } from "@/features/account/members-only";
 import { useCollege, useOfferings } from "@/features/account/college-data";
-import { ApiError, message } from "@/lib/errors";
-import { fileSize } from "@/lib/format";
+import { buddyReact } from "@/features/buddy/buddy";
+import { BuddyTip } from "@/features/buddy/buddy-tip";
+import { PlaceField } from "@/features/pickup/place-field";
+import { ApiError } from "@/lib/errors";
 import { keysOf } from "@/lib/keys-of";
-import { pickDocument, pickPhotos } from "@/lib/pick-files";
-import { limits, type Attachment, type Receipt } from "@/lib/uploads";
-import { Button, Chip, IconButton } from "@/ui/controls";
+import { discard, type ScanPage } from "@/lib/photos-to-pdf";
+import type { Attachment, Receipt } from "@/lib/uploads";
+import { Button, Chip } from "@/ui/controls";
 import { Notice, showToast } from "@/ui/feedback";
 import { Choices, Field } from "@/ui/field";
 import { Failure, Loading, Page } from "@/ui/page";
 import { Text } from "@/ui/text";
-import { colors, radius, space } from "@/ui/theme";
+import { colors, space } from "@/ui/theme";
+import { Attachments } from "./attachments";
 import { useCapabilities, useMarketplaceCatalog, useOwnListing, useRefreshListings } from "./data";
 import { addTopic, draftFrom, isPaid, isSemesterPaper, maxTopics, type Draft } from "./draft";
 import { exams } from "./exams";
 import { ItemPicker } from "./item-picker";
 import { itemConditions, materialTypes, saleTypes, scopeLabels, type Listing, type Scope } from "./model";
 import { saveListing, type SaveProgress } from "./save";
-
-const maxPhotos = 12;
 
 /** Share something new, or edit an existing listing when there is an id. */
 export function ListingEditor({ id }: { id?: string }) {
@@ -52,6 +53,8 @@ function ListingForm({ original }: { original?: Listing }) {
   const college = useCollege();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(original));
   const [files, setFiles] = useState<Attachment[]>([]);
+  const [pages, setPages] = useState<ScanPage[]>([]);
+  const discardCopies = () => discard([...files, ...pages].map(copy => copy.uri));
   const [removed, setRemoved] = useState(false);
   const [progress, setProgress] = useState<SaveProgress>();
   const [receipts] = useState(() => new Map<string, Receipt>());
@@ -73,32 +76,29 @@ function ListingForm({ original }: { original?: Listing }) {
       return saveListing({ draft, original, files, removed, publish }, receipts, { signal: running.current.signal, onProgress: setProgress });
     },
     onSuccess: (saved, publish) => {
-      showToast(saved.status === "PENDING" ? "Sent. We’re checking it before it goes live." : publish ? "Published." : "Draft saved.");
+      const flagged = files.some(file => receipts.get(file.uri)?.signal?.clientFlagHint);
+      showToast(saved.status !== "PENDING" ? publish ? "Published." : "Draft saved."
+        : flagged ? "Sent. A moderator will look at it before it goes live." : "Sent. We’re checking it before it goes live.");
+      buddyReact("happy");
+      discardCopies();
       router.replace(`/listings?show=${saved.status === "DRAFT" ? "drafts" : "published"}`);
     },
+    onError: () => buddyReact("alert"),
     onSettled: () => {
       setProgress(undefined);
       refresh(original?.id);
     },
   });
-  const pick = useMutation({
-    mutationFn: async () => {
-      if (physical) return pickPhotos(maxPhotos);
-      const file = await pickDocument(["application/pdf"], limits.document);
-      return file ? [file] : [];
-    },
-    onSuccess: chosen => { if (chosen.length) setFiles(chosen); },
-    onError: error => showToast(message(error)),
-  });
   const busy = save.isPending;
 
   function moveTo(scope: Scope) {
-    if (physical !== (scope === "CAMPUS_MARKETPLACE")) { setFiles([]); setRemoved(true); }
+    if (physical !== (scope === "CAMPUS_MARKETPLACE")) { discardCopies(); setFiles([]); setPages([]); setRemoved(true); }
     set({ scope, ...(scope === "EXPLORE" && isSemesterPaper(draft.materialType) && { materialType: "" }) });
   }
 
   return (
     <Page title={published ? "Edit listing" : original ? "Edit draft" : "Share notes"}>
+      <BuddyTip screen="upload" />
       <View style={styles.form} pointerEvents={busy ? "none" : "auto"}>
         {!published && <Choices title="Where to share" required options={keysOf(scopeLabels)} labels={scopeLabels} value={draft.scope} onChange={scope => scope && moveTo(scope)} />}
         {locked && (
@@ -120,25 +120,8 @@ function ListingForm({ original }: { original?: Listing }) {
         )}
         <Field prose multiline label="Description" value={draft.description} onChangeText={description => set({ description })} maxLength={2000} />
 
-        <View style={styles.group}>
-          <Text variant="heading" accessibilityRole="header">{physical ? "Photos" : "PDF"}</Text>
-          {files.map(file => (
-            <View key={file.uri} style={styles.file}>
-              <View style={styles.fileText}><Text variant="label" numberOfLines={1}>{file.name}</Text><Text variant="meta">{fileSize(file.size)}</Text></View>
-              <IconButton name="close" label={`Remove ${file.name}`} color={colors.muted} onPress={() => setFiles(files.filter(other => other !== file))} />
-            </View>
-          ))}
-          {kept && (
-            <View style={styles.file}>
-              <Text style={styles.fileText}>{physical ? "Keeping the current photos" : "Keeping the current PDF"}</Text>
-              {!published && <IconButton name="close" label="Remove the current file" color={colors.muted} onPress={() => setRemoved(true)} />}
-            </View>
-          )}
-          {storage
-            ? <Button title={files.length || kept ? "Choose something else" : physical ? "Choose photos" : "Choose a PDF"} quiet busy={pick.isPending} onPress={() => pick.mutate()} />
-            : <Text>Uploads are unavailable right now. You can save the details as a draft.</Text>}
-          <Text variant="meta">{physical ? "Up to 12 JPEG or PNG photos, 8 MB each. A person checks photos before they appear." : "One PDF, up to 256 MB. It’s checked before it goes live."}</Text>
-        </View>
+        <Attachments key={physical ? "photos" : "pdf"} physical={physical} files={files} onFiles={setFiles} pages={pages} onPages={setPages} storage={storage}
+          kept={kept ? original : undefined} onRemoveKept={published ? undefined : () => setRemoved(true)} />
       </View>
 
       {progress && (
@@ -227,7 +210,8 @@ function ItemFields({ draft, set, enabled }: FieldsProps & { enabled: boolean })
       <Field prose label="Brand or model (optional)" value={draft.brandModel} onChangeText={brandModel => set({ brandModel })} maxLength={100} />
       <Choices title="Condition" options={keysOf(itemConditions)} labels={itemConditions} value={draft.itemCondition} onChange={itemCondition => set({ itemCondition })} />
       <Choices title="Price" required options={keysOf(saleTypes)} labels={saleTypes} value={draft.saleType} onChange={saleType => saleType && set({ saleType })} />
-      <Field prose label="Pickup location" hint="A public place on campus" value={draft.pickupLocation} onChangeText={pickupLocation => set({ pickupLocation })} maxLength={240} />
+      <PlaceField label="Pickup location" hint="A public place on campus" value={{ address: draft.pickupLocation, placeId: draft.pickupPlaceId }}
+        onChange={({ address, placeId }) => set({ pickupLocation: address, pickupPlaceId: placeId })} />
     </>
   );
 }
@@ -236,8 +220,6 @@ const styles = StyleSheet.create({
   form: { gap: space.xl },
   group: { gap: space.md },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  file: { flexDirection: "row", alignItems: "center", minHeight: 52, paddingLeft: 14, borderRadius: radius.control, borderCurve: "continuous", backgroundColor: colors.sunken },
-  fileText: { flex: 1 },
   track: { height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: colors.sageSoft },
   bar: { height: 6, backgroundColor: colors.leaf },
 });

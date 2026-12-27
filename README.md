@@ -12,7 +12,9 @@ If it shows an older version, an earlier demo is still running, perhaps without 
 kill $(lsof -nP -tiTCP:8097 -tiTCP:8796 -sTCP:LISTEN)
 ```
 
-The launcher uses Expo Go, which has every native package except the PDF viewer. There, the reader offers "Open in another app". To read PDFs inside the app, start the mock and Metro as below and build once with `npx expo run:android`.
+The launcher uses Expo Go, which lacks two native parts: the PDF viewer and `modules/shelf-pdf`, which counts and draws PDF pages. There, PDFs open in another app and aren't screened on the phone. For the whole app, start the mock and Metro as below and build once with `npx expo run:android`.
+
+To use a phone instead of the emulator, connect it by USB with debugging on, then run the same commands. An app from Expo or a store with the same ID has a different signature, so Android refuses to replace it with a local build. Remove it first, or add `applicationIdSuffix ".dev"` to the `debug` block of the generated `android/app/build.gradle` to install both.
 
 ## Run it yourself
 
@@ -25,7 +27,7 @@ EXPO_PUBLIC_API_URL=http://localhost:8787/api EXPO_PUBLIC_AUTH_URL=http://localh
 adb reverse tcp:8787 tcp:8787    # Android emulator or USB phone
 ```
 
-In the mock, sign in with any email and the password `shelfhub`. New accounts and college emails use the code `123456`. The top of `scripts/mock-api.mjs` lists its other switches.
+In the mock, sign in with any email and the password `shelfhub`. `mod@example.com` is a moderator with work waiting. New accounts and college emails use the code `123456`. A password reset prints its link in the mock's window. The top of `scripts/mock-api.mjs` lists its other switches.
 
 For your own backend, run `cp .env.development.example .env.development.local`, fill in the Neon Auth address, and check it with `npm run check-env`.
 
@@ -43,7 +45,7 @@ For your own backend, run `cp .env.development.example .env.development.local`, 
 | An `EXPO_PUBLIC_` value | Stop Metro, run `npx expo start --clear`, reload the app. Release builds have to be built again. |
 | `app.json`, a plugin or a native package | Build again: `npx expo run:android` or `npx expo run:ios` |
 
-This version added native packages (document picker, image picker, web browser, network). A development build made before them has to be rebuilt once. Expo Go already includes them. It can't show PDFs inside the app. Google works there only against a local website on port 3000 with Metro on port 8081.
+The feature parity version added native parts: `modules/shelf-pdf`, image manipulator, print, clipboard, web view, gesture handler, the camera permission and links to `shelfhub.in`. A development build made before them has to be rebuilt once. Google works there only against a local website on port 3000 with Metro on port 8081.
 
 ## Production
 
@@ -52,15 +54,16 @@ This version added native packages (document picker, image picker, web browser, 
 | API | `https://shelfhub.in/api/shelf`, the default in release builds. Spring stays private. |
 | Neon Auth | The production branch's base URL in `EXPO_PUBLIC_AUTH_URL` |
 | App ID | `in.shelfhub.app` on Android and iOS |
-| Deep links | `shelfhub://notes/<id>`, `shelfhub://members/<id>`, `shelfhub://messages/<member id>` |
+| Deep links | `shelfhub://notes/<id>`, `shelfhub://notes/<id>?comment=<comment id>`, `shelfhub://members/<id>`, `shelfhub://u/<username>`, `shelfhub://messages/<member id>` |
+| Website links | `https://shelfhub.in/notes/…`, `/members/…` and `/u/…` open in the app once the website announces it. See "Website links" below. |
 
 `cp .env.production.example .env.production.local`, fill it in, then `npm run export:release`. It checks the settings first and stops on a local, insecure or mixed address.
 
-**Release builds are read-only today.** Guests can find and read notes. Accounts stay off, with an explanation in the app, until the change below is live.
+**Accounts need the change below to be live.** `EXPO_PUBLIC_PROXY_BEARER` switches them on in a release build. It is on in this computer's production settings, but that doesn't show that the website supports it. Until someone has signed in with a release build, treat accounts as unverified. With the setting off, guests can still find and read notes, and the app explains why they can't sign in.
 
 ### What the app needs from `/api/shelf`
 
-The app sends `Authorization: Bearer <Neon JWT>` with no cookies and no `Origin`. `frontend/src/app/api/shelf/[...path]/route.ts` now supports this and has tests, but it **isn't deployed yet**. Its rules:
+The app sends `Authorization: Bearer <Neon JWT>` with no cookies and no `Origin`. `frontend/src/app/api/shelf/[...path]/route.ts` supports this and is live. Its rules:
 
 1. When that header is present, forward it to Spring and skip the cookie session. Spring already verifies the token.
 2. Refuse a malformed header, or a header sent together with cookies, with 400. Never fall back to the cookie or to a guest.
@@ -78,7 +81,36 @@ Once it is deployed, set `EXPO_PUBLIC_PROXY_BEARER=true` and build again. `PROXY
 
 ### What the app needs from `GET /notes/{id}`
 
-`activity.likes` (number) and `activity.liked` (boolean, false for guests). Until both are there, the app uses the feed's numbers and hides the like button on notes that aren't in a loaded feed.
+`activity.likes` (number) and `activity.liked` (boolean, false for guests). The backend returns both since `1e2c708`. Against an older backend, the app uses the feed's numbers and hides the like button on notes that aren't in a loaded feed.
+
+The same backend change adds `listingTitle` and `listingScope` to reports, `pickupLocation` and `pickupPlaceId` to pickups, and `scope` and `published_at` to saved notes. The app works without them and shows less.
+
+### Password reset
+
+Neon refuses `shelfhub://` addresses, so the email opens `https://shelfhub.in/mobile-auth/reset`. That page offers the app and the website's own form. **Deploy the website before a release with accounts switched on**, or the link leads nowhere.
+
+### Website links
+
+Android and iOS open `https://shelfhub.in/notes/…` in the app only when the website names the app. Both values are public. Add them to `/etc/shelf/web.env`, then restart the website:
+
+| Name | Where to find it |
+| --- | --- |
+| `SHELF_ANDROID_CERT_SHA256` | Play Console → App integrity → App signing, or `eas credentials`. Separate several with commas. |
+| `SHELF_APPLE_TEAM_ID` | Apple Developer → Membership |
+
+Without them the two `/.well-known/` addresses answer 404 and links open the browser, which still works.
+
+`/u/<username>` links also need a build made after `/u/` was added to `app.json`. For iPhones, the website's `apple-app-site-association` lists `/u/*` too, once the team ID is set.
+
+### Address suggestions for pickups
+
+Off by default, because Google charges for each search. Typed addresses, map previews and "Open in Google Maps" work without a key.
+
+1. In Google Cloud, enable **Places API (New)** and **Maps Embed API**, then set a daily quota for Places before anything else.
+2. Create a separate key for the app. Limit it to those two APIs. The Embed API can also be limited to `https://shelfhub.in/*`.
+3. Set `EXPO_PUBLIC_GOOGLE_PLACES=true` and `EXPO_PUBLIC_GOOGLE_MAPS_KEY`, then build again.
+
+A key inside an app can be read by anyone, so the quota is what limits the cost. The app searches only after three letters and half a second without typing, and at most 25 times per form.
 
 ## Connect the real services
 
@@ -141,12 +173,15 @@ The mock can't prove these. Use a release build, a real Android phone, a real iP
 - [ ] Sign in, force-quit, reopen: still signed in
 - [ ] Leave the app for more than 15 minutes, then like a note: no prompt
 - [ ] Sign out, reopen: still signed out, and the old session no longer works
-- [ ] Reset the password through the website link, then sign in with the new one
+- [ ] Reset the password: open the emailed link on the phone, choose a new password in the app, then sign in with it. Open an old link too.
 - [ ] A wrong password and a wrong code show their messages, not a setup error
 - [ ] Google, if it is on: finish, cancel, and finish again with the app closed in the background
 - [ ] Publish a small PDF and one over 8 MB, watch them pass the check, and open both
 - [ ] Turn on airplane mode during a large upload, turn it off, and try again: it continues
-- [ ] Open a PDF, a paid preview and a `shelfhub://notes/<id>` link
+- [ ] Open a PDF, a paid preview, a `shelfhub://notes/<id>` link and a shared comment
+- [ ] Photograph three pages, turn one, make the PDF, publish it, and open the published note
+- [ ] Report a note, answer the report with a moderator account, and read the answer under Activity
+- [ ] Print a note on Android and with AirPrint
 - [ ] Send a message with a file between two accounts, and open it
 
 ## Checks
@@ -168,7 +203,10 @@ With the emulator free, `./"Open ShelfHub Demo.command" --test` and then `python
 | `src/app` | Routes only. Each file renders a screen from `features`. |
 | `src/features/discovery` | Feed, filters, note page, reader, `comments/` |
 | `src/features/listings` | Sharing and editing, My listings, `exams.json` |
-| `src/features/campus`, `pickup` | College materials, marketplace, pickups and reports |
+| `src/features/campus`, `pickup` | College materials, marketplace, pickups, maps and reports |
+| `src/features/moderation` | Reporting, the moderators' workspace, and the image classifier that runs on the phone |
+| `src/features/buddy` | Study Buddy: tips, moods and the saved choice |
+| `modules/shelf-pdf` | A small native module: counts and draws the pages of a PDF on the phone |
 | `src/features/account`, `members`, `ratings`, `messages`, `library` | Sign-in, profile, college; public profiles; stars; conversations; saved notes |
 | `src/lib` | API client, secure session, uploads, file cache, settings, formatting |
 | `src/ui` | Theme and shared controls |
@@ -182,5 +220,6 @@ With the emulator free, `./"Open ShelfHub Demo.command" --test` and then `python
 - Signed storage links never travel with the member's token, and never go into logs or caches.
 - Signing out removes private queries, downloads and copies of picked files, and stops running uploads.
 - Search runs on submit and queries stay fresh for five minutes, to keep the database asleep when nothing changes. Messages are checked every 30 seconds, only while someone is there.
+- Photos and sample pages are screened on the phone with the website's own model, inside a hidden web view that exists only while it works. Nothing leaves the phone for that. The server scans again and has the last word.
 - Never point tests or the mock at a hosted database.
 - Payments are on hold. Paid notes show their price and a preview, with no checkout.

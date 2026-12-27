@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { signOut, useSignedIn } from "@/lib/session";
 import { showToast } from "@/ui/feedback";
 
-export type Member = { id: string; email: string; displayName: string; verified: boolean; role: "MEMBER" | "MODERATOR" };
+export type Member = { id: string; email: string; displayName: string; verified: boolean; role: "MEMBER" | "MODERATOR"; photoAssetId?: string | null };
 
 export function useMember() {
   return useQuery({

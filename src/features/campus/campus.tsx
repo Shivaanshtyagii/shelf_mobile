@@ -1,16 +1,17 @@
 import { FlashList } from "@shopify/flash-list";
-import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { RefreshControl, StyleSheet, TextInput, View } from "react-native";
 import { SignInNotice } from "@/features/account/members-only";
 import { useMember } from "@/features/account/session";
-import { feedCards, loadFeedPage, nextFeedPage, useToggleLike } from "@/features/discovery/data";
+import { BuddyTip } from "@/features/buddy/buddy-tip";
+import { feedCards, useToggleLike } from "@/features/discovery/data";
 import { NoteRow, NoteRowSkeleton } from "@/features/discovery/note-row";
 import { sorts } from "@/features/discovery/query";
 import { useMarketplaceCatalog } from "@/features/listings/data";
 import { ItemPicker } from "@/features/listings/item-picker";
-import { itemConditions, materialTypes, saleTypes, type ListingPage } from "@/features/listings/model";
+import { itemConditions, materialTypes, saleTypes, type ListingPage, type MaterialCollege } from "@/features/listings/model";
 import { ApiError, message } from "@/lib/errors";
 import { keysOf } from "@/lib/keys-of";
 import { useSignedIn } from "@/lib/session";
@@ -21,19 +22,9 @@ import { usePullToRefresh } from "@/ui/pull-to-refresh";
 import { useTabInsets } from "@/ui/tab-insets";
 import { Text } from "@/ui/text";
 import { colors, column, inputTint, radius, space } from "@/ui/theme";
+import { campusFeed } from "./data";
 import { ItemCard } from "./item-card";
-import { campusFilterCount, campusParams, emptyCampus, withCampusFilter, type CampusQuery } from "./query";
-
-function useCampus(query: CampusQuery, enabled: boolean) {
-  const client = useQueryClient();
-  return useInfiniteQuery({
-    queryKey: ["campus", query], enabled, initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) => loadFeedPage(client, "/campus?" + campusParams(query, pageParam), signal),
-    getNextPageParam: nextFeedPage,
-    // The other scope's results are a different kind of thing, so never show them while these load.
-    placeholderData: (previous, last) => (last?.queryKey[1] as CampusQuery | undefined)?.scope === query.scope ? keepPreviousData(previous) : undefined,
-  });
-}
+import { campusFilterCount, campusLabel, emptyCampus, withCampusFilter, type CampusQuery } from "./query";
 
 export function Campus() {
   const router = useRouter();
@@ -46,11 +37,15 @@ export function Campus() {
   const [filtering, setFiltering] = useState(false);
   const market = query.scope === "CAMPUS_MARKETPLACE";
   const guestMarket = market && !signedIn;
-  const campus = useCampus(query, !guestMarket);
+  const campus = useInfiniteQuery({ ...campusFeed(useQueryClient(), query), enabled: !guestMarket });
   const pull = usePullToRefresh(campus.refetch);
   const rows = campus.isLoadingError || guestMarket ? [] : feedCards(campus.data);
   const filters = campus.data?.pages[0]?.filters;
   const active = campusFilterCount(query);
+  // The list of colleges is the same for every selection. Keeping it leaves a way out when one of them doesn't load.
+  const [colleges, setColleges] = useState<MaterialCollege[]>([]);
+  if (filters && filters.colleges !== colleges) setColleges(filters.colleges);
+  const college = campusLabel(query, filters, colleges);
 
   function show(scope: CampusQuery["scope"]) {
     setQuery(emptyCampus(scope));
@@ -58,7 +53,6 @@ export function Campus() {
     setFiltering(false);
   }
 
-  const college = filters?.colleges.find(row => row.id === (query.college || filters.selectedCollegeId));
   return (
     <FlashList style={styles.screen} data={rows} keyExtractor={card => card.id} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       maintainVisibleContentPosition={{ disabled: true }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingTop, paddingBottom: space.xxl }}
@@ -73,6 +67,7 @@ export function Campus() {
             <Chip label="Materials" selected={!market} onPress={() => show("CAMPUS_MATERIALS")} />
             <Chip label="Marketplace" selected={market} onPress={() => show("CAMPUS_MARKETPLACE")} />
           </View>
+          <BuddyTip key={query.scope} screen={market ? "marketplace" : "campus"} />
           {!guestMarket && (
             <View style={styles.search}>
               <TextInput {...inputTint} value={text} onChangeText={setText} onSubmitEditing={() => setQuery({ ...query, q: text.trim() })} maxLength={120} returnKeyType="search" autoCorrect={false}
@@ -81,8 +76,8 @@ export function Campus() {
               <IconButton name="filters" label={active ? `Filters, ${active} on` : "Filters"} selected={active > 0} color={active ? colors.leaf : colors.ink} onPress={() => setFiltering(!filtering)} />
             </View>
           )}
-          {!market && filters && <Text variant="meta">{college ? college.name : "All colleges"}</Text>}
-          {filtering && <Filters key={query.scope} applied={query} filters={filters} onApply={next => { setQuery(next); setFiltering(false); }} />}
+          {college && <Text variant="meta">{college}</Text>}
+          {filtering && <Filters key={query.scope} applied={query} filters={filters} colleges={colleges} onApply={next => { setQuery(next); setFiltering(false); }} />}
         </View>
       }
       ListEmptyComponent={
@@ -100,12 +95,11 @@ export function Campus() {
 }
 
 /** Edits a copy and applies it once, so choosing three filters costs one request. */
-function Filters({ applied, filters, onApply }: { applied: CampusQuery; filters: ListingPage["filters"]; onApply: (query: CampusQuery) => void }) {
+function Filters({ applied, filters, colleges, onApply }: { applied: CampusQuery; filters: ListingPage["filters"]; colleges: MaterialCollege[]; onApply: (query: CampusQuery) => void }) {
   const [draft, setDraft] = useState(applied);
   const market = draft.scope === "CAMPUS_MARKETPLACE";
   const catalog = useMarketplaceCatalog(market).data ?? [];
   const pick = (key: Parameters<typeof withCampusFilter>[1]) => (value: string) => setDraft(withCampusFilter(draft, key, value));
-  const colleges = filters?.colleges ?? [];
   // Branches and semesters belong to the college that is loaded, not to one just picked here.
   const sameCollege = draft.college === applied.college;
   return (

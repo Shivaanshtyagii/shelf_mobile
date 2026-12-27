@@ -15,6 +15,7 @@
       "node": "22.24.0",
       "environment": "production",
       "channel": "production",
+      "env": { "EAS_BUILD_DISABLE_MAVEN_CACHE": "1" },
       "autoIncrement": true
     }
   }
