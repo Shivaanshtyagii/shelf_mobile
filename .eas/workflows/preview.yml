@@ -6,9 +6,16 @@ on:
   push:
     branches: ['main']
     paths:
-      - '**'
-      - '!**/*.md'
-      - '!.github/**'
+      # Only what ends up in the app. Exclusions such as '!**/*.md' did not stop a docs-only push.
+      - 'src/**'
+      - 'assets/**'
+      - 'scripts/**'
+      - 'app.json'
+      - 'eas.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - '.eas/workflows/preview.yml'
   workflow_dispatch: {}
 
 concurrency:
