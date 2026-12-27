@@ -53,6 +53,9 @@ jobs:
     needs: [find_build]
     if: ${{ !needs.find_build.outputs.build_id }}
     type: build
+    env:
+      # Expo's Maven cache timed out on 2026-12-27 and failed two builds. Download from the public repositories instead.
+      EAS_BUILD_DISABLE_MAVEN_CACHE: "1"
     params:
       platform: android
       profile: preview
