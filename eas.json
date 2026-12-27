@@ -4,23 +4,17 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "live": {
-      "node": "22.24.0",
-      "env": {
-        "EXPO_PUBLIC_API_URL": "https://shelfhub.in/api/shelf",
-        "EXPO_PUBLIC_WEB_URL": "https://shelfhub.in",
-        "EXPO_PUBLIC_AUTH_URL": "https://ep-late-butterfly-bir1e0xt.neonauth.c-5.ap-southeast-1.aws.neon.tech/neondb/auth",
-        "EXPO_PUBLIC_PROXY_BEARER": "true",
-        "EXPO_PUBLIC_GOOGLE_AUTH": "true"
-      }
-    },
     "preview": {
-      "extends": "live",
+      "node": "22.24.0",
+      "environment": "preview",
+      "channel": "preview",
       "distribution": "internal",
       "android": { "buildType": "apk" }
     },
     "production": {
-      "extends": "live",
+      "node": "22.24.0",
+      "environment": "production",
+      "channel": "production",
       "autoIncrement": true
     }
   }

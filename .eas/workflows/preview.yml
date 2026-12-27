@@ -1,0 +1,63 @@
+# Every push to main reaches the preview app on testers' phones. JavaScript changes go out as an
+# over-the-air update. Native changes, which an update can't deliver, produce a new APK instead.
+name: Preview
+
+on:
+  push:
+    branches: ['main']
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!.github/**'
+  workflow_dispatch: {}
+
+concurrency:
+  group: preview
+
+defaults:
+  tools:
+    node: 22.24.0
+
+jobs:
+  fingerprint:
+    name: Fingerprint native code
+    type: fingerprint
+    environment: preview
+
+  find_build:
+    name: Find a matching APK
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: android
+      profile: preview
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+
+  update:
+    name: Publish update
+    needs: [find_build]
+    if: ${{ needs.find_build.outputs.build_id }}
+    type: update
+    environment: preview
+    params:
+      channel: preview
+      platform: android
+    hooks:
+      before_update:
+        - run: npm run check-env -- production
+        - run: npm run typecheck
+        - run: npm test
+
+  build:
+    name: Build a new APK
+    needs: [find_build]
+    if: ${{ !needs.find_build.outputs.build_id }}
+    type: build
+    params:
+      platform: android
+      profile: preview
+    hooks:
+      after_install_node_modules:
+        - run: npm run check-env -- production
+        - run: npm run typecheck
+        - run: npm test

@@ -59,6 +59,12 @@
         "projectId": "97393fc4-5224-4f31-9872-2e5dc1d2e1a4"
       }
     },
-    "owner": "shivansh7974"
+    "owner": "shivansh7974",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/97393fc4-5224-4f31-9872-2e5dc1d2e1a4"
+    }
   }
 }
