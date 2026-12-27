@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "skills": {
+    "design-taste-frontend": {
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github",
+      "skillPath": "skills/taste-skill/SKILL.md",
+      "computedHash": "6777c203f57965ae2fb1ce06262e3fe16c948ce0be9cd82f14f92c3b6f2c7895"
+    },
+    "detour-onboarding": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/detour/detour-onboarding/SKILL.md",
+      "computedHash": "a67c6d09fdbf5c76ead066f5eb37a0a24497490e10d929c87e4b3bd5fe75425f"
+    },
+    "expo-horizon": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/expo-horizon/SKILL.md",
+      "computedHash": "e98ecd4ffcaaa16728c1826cb3b04705dc5f3282e1d6184ec0a81bb42b6a7377"
+    },
+    "fishjam": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/fishjam/SKILL.md",
+      "computedHash": "9ff3c6d473c5d57cd1b2150b0c37fd50e6cc0aeb229e347b2a3ceaf7b0741ba2"
+    },
+    "karpathy-guidelines": {
+      "source": "multica-ai/andrej-karpathy-skills",
+      "sourceType": "github",
+      "skillPath": "skills/karpathy-guidelines/SKILL.md",
+      "computedHash": "41e8ca055bbde13d240776a14a076a59614057200340c243130a76ba4e64cac8"
+    },
+    "migrate-to-detour": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/detour/migrate-to-detour/SKILL.md",
+      "computedHash": "7388fb60f4cc5733e5b3c7ac8ef57041febe7a0e30b667e0281d0e18b460b520"
+    },
+    "moq-kit": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/moq-kit/SKILL.md",
+      "computedHash": "38e08c7865956eb501836d2d9ab3a31d6d61985458583a3d692ea0c30fb2584c"
+    },
+    "pulsar-haptics": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pulsar-haptics/SKILL.md",
+      "computedHash": "7ee8f5f6be3ce2ea0a1dc2fdc01b3eb3d1ae95e114240b136d9481f55547784b"
+    },
+    "radon-mcp": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/radon-mcp/SKILL.md",
+      "computedHash": "aef74933f21cb992370bdb21ac99cbdc7f2da2d77e1fbbaf7fd9044f7cb41882"
+    },
+    "react-native-best-practices": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-native-best-practices/SKILL.md",
+      "computedHash": "3fda7d1ca04b3a25ff60d74480f227a4e5c7505f437bc0f0251f97ad4a89fdd4"
+    },
+    "react-native-executorch": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-native-executorch/SKILL.md",
+      "computedHash": "7b4a92a15ebf0cc7a0c2b18678d00ecfb3a70cee9a2d0ca9745e77b1ab7520e0"
+    },
+    "react-native-moq": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-native-moq/SKILL.md",
+      "computedHash": "e5f1ed9cd9290ab34ace092bab15d85a08e6ccab807f165b4d58e85252ce1145"
+    },
+    "rnrepo": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/rnrepo/SKILL.md",
+      "computedHash": "9175c0003e5a4d4c8c6e99d4f8e25c28666dcb716fa8a0e3e83662e378ed3ed7"
+    },
+    "typegpu": {
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/typegpu/SKILL.md",
+      "computedHash": "b5716a4eaa4576cd1c1acd750b869ba03cf9321419434ee3d9e0f569dbafbed7"
+    }
+  }
+}
