@@ -1,0 +1,32 @@
+import Svg, { Path } from "react-native-svg";
+import { colors } from "./theme";
+
+// One 24px stroke set for both platforms. The heart and download shapes are the web app's.
+const paths = {
+  heart: "M12 21 3.7 12.6C-2 6.5 6.4-.8 12 5.5 17.6-.8 26 6.5 20.3 12.6Z",
+  bookmark: "M6 3.5h12V21l-6-4.5L6 21Z",
+  search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 20.5 20.5",
+  filters: "M3.5 7h9m5 0h3M3.5 17h3m5 0h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
+  close: "M6 6l12 12M18 6 6 18",
+  download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+  share: "M12 15V3.5m-4 4 4-4 4 4M5 12v8.5h14V12",
+  chevron: "M6 9.5l6 6 6-6",
+  forward: "M9.5 6l6 6-6 6",
+  send: "M12 20V4.5m-6.5 6.5L12 4.5l6.5 6.5",
+  attach: "M19 11.5 12 18.500a4.500 4.500 0 0 1-6.400-6.400l7.500-7.500a3 3 0 0 1 4.300 4.300l-7.400 7.400a1.500 1.500 0 0 1-2.200-2.200l6.700-6.600",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  star: "M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.400 9.800l6-.8Z",
+} as const;
+
+export type IconName = keyof typeof paths;
+
+export function Icon({ name, size = 22, color = colors.ink, filled = false }: {
+  name: IconName; size?: number; color?: string; filled?: boolean;
+}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? color : "none"} stroke={color}
+      strokeWidth={name === "more" ? 2.8 : 1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d={paths[name]} />
+    </Svg>
+  );
+}

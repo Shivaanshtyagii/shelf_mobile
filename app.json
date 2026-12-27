@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "ShelfHub",
+    "slug": "shelfhub",
+    "scheme": "shelfhub",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFFDF6",
+    "ios": {
+      "bundleIdentifier": "in.shelfhub.app",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "in.shelfhub.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFDF6",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      "expo-font",
+      "expo-secure-store",
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#FFFDF6"
+        }
+      ],
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ShelfHub uses the photos you choose for your listings and profile.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
