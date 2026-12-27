@@ -4,7 +4,7 @@
     "strict": true,
     "noUnusedLocals": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"],
+    "types": ["node", "expo/types"],
     "paths": { "@/*": ["./src/*"] }
   },
   "include": ["src", ".expo/types/**/*.ts", "expo-env.d.ts"]

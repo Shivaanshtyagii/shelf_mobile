@@ -5,6 +5,8 @@ import { registerHooks } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 globalThis.__DEV__ = process.env.TEST_RELEASE !== "1";
+// Build machines set the live addresses. Tests supply their own and must never use those.
+for (const name of Object.keys(process.env)) if (name.startsWith("EXPO_PUBLIC_")) delete process.env[name];
 
 const source = new URL("../src/", import.meta.url);
 const native = new URL("./test-native.mjs", import.meta.url).href;
