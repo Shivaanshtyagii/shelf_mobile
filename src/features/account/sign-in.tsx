@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { StyleSheet, type TextInputInstance } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { buddyTips } from "@/features/buddy/buddy";
 import { googleAuth, memberGapText } from "@/lib/config";
 import { ApiError, message } from "@/lib/errors";
 import { signInWithGoogle } from "@/lib/google";
@@ -27,18 +28,18 @@ const steps: Record<Step, { title: string; action: string }> = {
   sent: { title: "Check your inbox", action: "Back to sign in" },
 };
 
-// The website asks new members for the same length.
-const passwordLength = 12;
+/** The website asks for the same length. */
+export const passwordLength = 12;
 
 /** One sheet for every account step, so closing it always returns to the note that asked for a member. */
-export function SignIn({ verifying = false }: { verifying?: boolean }) {
+export function SignIn({ start }: { start?: string }) {
   const router = useRouter();
   const signedIn = useSignedIn();
   const member = useMember();
   const refreshForMember = useRefreshForMember();
   const emailField = useRef<TextInputInstance>(null);
   const passwordField = useRef<TextInputInstance>(null);
-  const [step, setStep] = useState<Step>(verifying && signedIn ? "code" : "sign-in");
+  const [step, setStep] = useState<Step>(start === "code" && signedIn ? "code" : start === "forgot" ? "forgot" : "sign-in");
   const [form, setForm] = useState({ name: "", email: "", password: "", code: "" });
   const email = form.email.trim() || (member.data?.email ?? "");
   const name = form.name.trim();
@@ -76,7 +77,7 @@ export function SignIn({ verifying = false }: { verifying?: boolean }) {
         return "done";
       }
       case "forgot":
-        await requestPasswordReset(email);
+        await requestPasswordReset(email, isRunningInExpoGo());
         return "sent";
       case "sent":
         return "sign-in";
@@ -135,8 +136,9 @@ export function SignIn({ verifying = false }: { verifying?: boolean }) {
     >
       <Owl size={88} />
       <Text variant="title" accessibilityRole="header">{title}</Text>
+      {step === "sign-in" && <Text variant="meta">{buddyTips.account}</Text>}
       {step === "code" && <Text>Enter the code we sent to {email}.</Text>}
-      {step === "sent" && <Text>If {email} has an account, a reset link is on its way. It opens the ShelfHub website, where you choose a new password.</Text>}
+      {step === "sent" && <Text>If {email} has an account, a reset link is on its way. Open it on this phone to choose a new password here.</Text>}
       {creating && (
         <Field key="name" label="Name" hint="Shown on your notes and comments" value={form.name} onChangeText={set("name")} maxLength={80} autoCapitalize="words"
           autoComplete="name" textContentType="name" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => emailField.current?.focus()} />

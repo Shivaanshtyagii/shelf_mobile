@@ -1,3 +1,4 @@
+import type { ClientSignal } from "@/lib/moderation";
 import type { itemConditions, Listing, materialTypes, saleTypes, Scope } from "./model";
 
 /** Everything the listing form holds. Text stays as typed until it is sent. */
@@ -19,6 +20,8 @@ export type Draft = {
   marketplaceItemCode: string;
   brandModel: string;
   pickupLocation: string;
+  /** Google's id for the chosen place. Typing over the address clears it. */
+  pickupPlaceId: string | null;
 };
 
 export const maxTopics = 10;
@@ -33,7 +36,7 @@ export function draftFrom(listing?: Listing): Draft {
     branch: listing?.branch ?? "", semester: listing?.semester ? String(listing.semester) : "",
     selling: price !== "", price, saleType: listing?.saleType ?? (price ? "FIXED_PRICE" : "GIVEAWAY"),
     itemCondition: listing?.itemCondition ?? "", marketplaceItemCode: listing?.marketplaceItemCode ?? "",
-    brandModel: listing?.brandModel ?? "", pickupLocation: listing?.pickupLocation ?? "",
+    brandModel: listing?.brandModel ?? "", pickupLocation: listing?.pickupLocation ?? "", pickupPlaceId: listing?.pickupPlaceId ?? null,
   };
 }
 
@@ -75,8 +78,8 @@ export function draftProblem(draft: Draft, { publish, attached }: { publish: boo
 }
 
 /** The body for POST /listings and PUT /listings/{id}. */
-export function draftRequest(draft: Draft, { original, assetId, extraPhotoIds, unscannedPhotos, publish }: {
-  original?: Listing; assetId: string | null; extraPhotoIds?: string[]; unscannedPhotos?: unknown[]; publish: boolean;
+export function draftRequest(draft: Draft, { original, assetId, extraPhotoIds, signals, publish }: {
+  original?: Listing; assetId: string | null; extraPhotoIds?: string[]; signals?: ClientSignal[]; publish: boolean;
 }) {
   const physical = draft.scope === "CAMPUS_MARKETPLACE";
   const campus = draft.scope === "CAMPUS_MATERIALS";
@@ -94,9 +97,8 @@ export function draftRequest(draft: Draft, { original, assetId, extraPhotoIds, u
     brandModel: physical ? draft.brandModel.trim() || null : null,
     saleType: physical ? draft.saleType : null,
     pickupLocation: physical ? location || null : null,
-    // The place chosen on the website only still applies while its address is unchanged.
-    pickupPlaceId: physical && location && location === original?.pickupLocation ? original.pickupPlaceId ?? null : null,
-    assetId, extraPhotoIds, clientModerationSignals: unscannedPhotos ?? [],
+    pickupPlaceId: physical && location ? draft.pickupPlaceId : null,
+    assetId, extraPhotoIds, clientModerationSignals: signals ?? [],
     revision: original?.revision ?? 0, publish,
   };
 }

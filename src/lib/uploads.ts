@@ -5,6 +5,7 @@ import { AppState } from "react-native";
 import { api, isStorageLink, readAnswer, withToken } from "./api";
 import { apiUrl } from "./config";
 import { ApiError, Cancelled, isUncertain } from "./errors";
+import { unscannedPhoto, type ClientSignal } from "./moderation";
 import { limited, pause } from "./request";
 
 // The server's own limits: AssetService, AssetProperties and the website's upload-file.ts.
@@ -12,14 +13,11 @@ export const limits = { photo: 8_000_000, form: 8 * 1024 ** 2, part: partBytes, 
 
 /** What the server takes as a file. */
 export const attachmentTypes = ["application/pdf", "image/jpeg", "image/png"] as const;
-export type Attachment = { uri: string; name: string; size: number; type: (typeof attachmentTypes)[number] };
-export type ClientSignal = { sampledPages: number[]; clientFlagHint: boolean; scannerVersion: string };
+/** `pages` is for a PDF, when this build could count them. */
+export type Attachment = { uri: string; name: string; size: number; type: (typeof attachmentTypes)[number]; pages?: number };
 
-/** This app has no image classifier. For photos it says so, and the server sends them to a person to check. */
-export const unscannedPhoto: ClientSignal = { sampledPages: [], clientFlagHint: true, scannerVersion: "mobile-none" };
-
-/** What already reached the server, so trying again continues instead of starting over. */
-export type Receipt = { documentId?: string; etags?: string[]; sent?: boolean; assetId?: string };
+/** What this phone already checked and what already reached the server, so trying again continues instead of starting over. */
+export type Receipt = { signal?: ClientSignal; documentId?: string; etags?: string[]; sent?: boolean; assetId?: string };
 
 export type UploadEvents = {
   signal?: AbortSignal;
@@ -66,15 +64,16 @@ async function transferFile(file: Attachment, receipt: Receipt, events: UploadEv
   const pdf = file.type === "application/pdf";
   if (file.size > (pdf ? limits.document : limits.photo)) throw new ApiError(400, pdf ? "Choose a PDF up to 256 MB." : "Choose a photo up to 8 MB.");
   receipt.assetId = !pdf || file.size <= limits.form
-    ? await uploadForm(source, file, events)
+    ? await uploadForm(source, file, events, receipt.signal)
     : await uploadDocument(source, file.size, receipt, events);
   return receipt.assetId;
 }
 
 /** One multipart form, for listings and for message attachments up to the server's 25 MB. */
-export async function uploadForm(source: File, file: Attachment, events: UploadEvents) {
+export async function uploadForm(source: File, file: Attachment, events: UploadEvents, checked?: ClientSignal) {
   const kind = file.type === "application/pdf" ? "PDF" : "PHOTO";
-  const asset = await sendForm("/assets?kind=" + kind, source, file, events, kind === "PHOTO" ? { clientModerationSignals: JSON.stringify(unscannedPhoto) } : undefined) as { id?: string } | undefined;
+  const signal = checked ?? (kind === "PHOTO" ? unscannedPhoto : undefined);
+  const asset = await sendForm("/assets?kind=" + kind, source, file, events, signal && { clientModerationSignals: JSON.stringify(signal) }) as { id?: string } | undefined;
   if (!asset?.id) throw new ApiError(502, "The upload wasn’t confirmed. Try again.");
   return asset.id;
 }
@@ -99,7 +98,7 @@ async function uploadDocument(source: File, size: number, receipt: Receipt, even
   const { signal } = events;
   if (!receipt.documentId) {
     const { id } = await api<{ id: string }>("/documents", {
-      method: "POST", signal, body: { type: "PDF", files: [{ mimeType: "application/pdf", sizeBytes: size }] },
+      method: "POST", signal, body: { type: "PDF", files: [{ mimeType: "application/pdf", sizeBytes: size }], clientModerationSignals: receipt.signal },
     });
     receipt.documentId = id;
   }

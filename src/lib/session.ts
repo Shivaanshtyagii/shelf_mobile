@@ -104,6 +104,7 @@ const plainWords: Record<string, string> = {
   INVALID_EMAIL: "Check the email address and try again.",
   PASSWORD_TOO_SHORT: "Choose a longer password.",
   PASSWORD_TOO_LONG: "Choose a shorter password.",
+  INVALID_TOKEN: "That reset link has expired or was already used. Ask for a new one.",
   INVALID_OTP: "That code isn’t right. Check it and try again.",
   OTP_EXPIRED: "That code has expired. Send a new one.",
   TOO_MANY_ATTEMPTS: "Too many tries with that code. Send a new one.",
@@ -162,9 +163,15 @@ export async function verifyEmail(email: string, otp: string) {
   return { signedIn: session !== null };
 }
 
-/** The link in the email opens the website, which sets the new password. */
-export async function requestPasswordReset(email: string) {
-  await authPost("/request-password-reset", { email, redirectTo: webUrl + "/account?mode=reset" });
+/** Neon refuses app addresses, so the email opens a page on the website. It offers this app and the website's own form. */
+export async function requestPasswordReset(email: string, expoGo = false) {
+  const preview = __DEV__ && expoGo && webUrl === "http://localhost:3000";
+  await authPost("/request-password-reset", { email, redirectTo: webUrl + "/mobile-auth/reset" + (preview ? "?preview=expo" : "") });
+}
+
+/** Neon accepts each token once, and only for an hour. */
+export async function resetPassword(token: string, newPassword: string) {
+  await authPost("/reset-password", { token, newPassword });
 }
 
 /** Always signs this device out. `revoked` says whether the server also ended the session. */

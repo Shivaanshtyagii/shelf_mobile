@@ -5,7 +5,6 @@ import { MembersOnly } from "@/features/account/members-only";
 import { message } from "@/lib/errors";
 import { relative } from "@/lib/format";
 import { useDebounced } from "@/lib/use-debounced";
-import { Avatar } from "@/ui/avatar";
 import { Button, Divider } from "@/ui/controls";
 import { Notice } from "@/ui/feedback";
 import { Field } from "@/ui/field";
@@ -15,6 +14,7 @@ import { Text } from "@/ui/text";
 import { colors, column, space } from "@/ui/theme";
 import { useHistory, usePeople } from "./data";
 import { receipt } from "./entries";
+import { PeerAvatar } from "./peer-avatar";
 
 export function Inbox() {
   return <MembersOnly title="Messages" reason="Sign in to talk to other students."><Conversations /></MembersOnly>;
@@ -37,7 +37,7 @@ function Conversations() {
             <Field label="Find someone" placeholder="Name or @username" value={search} onChangeText={setSearch} maxLength={80} />
             {searching && people.data?.map(person => (
               <RowLink key={person.id} href={`/messages/${person.id}`} style={styles.row}>
-                <Avatar name={person.display_name} />
+                <PeerAvatar name={person.display_name} peer={person.id} photo={person.photo_asset_id} />
                 <View style={styles.text}><Text variant="label">{person.display_name}</Text><Text variant="meta">@{person.username}</Text></View>
               </RowLink>
             ))}
@@ -52,7 +52,7 @@ function Conversations() {
         ListFooterComponent={!searching && history.data?.more ? <Button title="More conversations" quiet busy={history.older.isPending} onPress={() => history.older.mutate()} /> : undefined}
         renderItem={({ item }) => (
           <RowLink href={`/messages/${item.peer}`} style={styles.row} accessibilityLabel={[item.display_name, item.unread_count && `${item.unread_count} unread`, item.body || item.filename].filter(Boolean).join(", ")}>
-            <Avatar name={item.display_name} />
+            <PeerAvatar name={item.display_name} peer={item.peer} photo={item.photo_asset_id} />
             <View style={styles.text}>
               <Text variant="label" numberOfLines={1}>{item.display_name}</Text>
               <Text variant="meta" numberOfLines={1} color={item.unread_count ? colors.ink : undefined}>{item.body || item.filename}</Text>

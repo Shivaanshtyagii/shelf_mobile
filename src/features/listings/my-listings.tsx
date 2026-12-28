@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MembersOnly } from "@/features/account/members-only";
 import { Cover } from "@/features/discovery/cover";
 import { message } from "@/lib/errors";
-import { price } from "@/lib/format";
+import { count, price } from "@/lib/format";
 import { keysOf } from "@/lib/keys-of";
 import { Button, Chip, Divider } from "@/ui/controls";
 import { Notice } from "@/ui/feedback";
@@ -15,7 +15,8 @@ import { Loading } from "@/ui/page";
 import { usePullToRefresh } from "@/ui/pull-to-refresh";
 import { Text } from "@/ui/text";
 import { colors, column, space } from "@/ui/theme";
-import { useCounts, useDeleteListing, useMyListings } from "./data";
+import { useCloseListing, useCounts, useDeleteListing, useMyListings, usePublishDraft } from "./data";
+import { ListingDetails } from "./listing-details";
 import { scopeLabels, type Listing, type Scope } from "./model";
 
 export function MyListings({ show }: { show?: string }) {
@@ -42,6 +43,10 @@ function Listings({ startWithDrafts }: { startWithDrafts: boolean }) {
   const counts = useCounts();
   const listings = useMyListings({ drafts, title, scope, since });
   const remove = useDeleteListing();
+  const publish = usePublishDraft();
+  const close = useCloseListing();
+  const [open, setOpen] = useState<string[]>([]);
+  const changing = remove.isPending || publish.isPending || close.isPending;
   useFocusEffect(useCallback(() => setSince(Date.now()), []));
 
   const pull = usePullToRefresh(() => {
@@ -56,9 +61,16 @@ function Listings({ startWithDrafts }: { startWithDrafts: boolean }) {
     ]);
   }
 
+  function confirmClose(listing: Listing) {
+    Alert.alert(`Close “${listing.title}”?`, "It leaves the marketplace and its photos are removed. This can’t be undone.", [
+      { text: "Keep it", style: "cancel" },
+      { text: "Close", style: "destructive", onPress: () => close.mutate(listing.id) },
+    ]);
+  }
+
   const label = (name: string, value?: number) => value === undefined ? name : `${name} (${value})`;
   return (
-    <FlashList style={styles.screen} data={listings.data ?? []} keyExtractor={listing => listing.id} keyboardShouldPersistTaps="handled"
+    <FlashList style={styles.screen} data={listings.data ?? []} extraData={[open, changing]} keyExtractor={listing => listing.id} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingBottom: bottom + space.xxl }} ItemSeparatorComponent={Divider}
       onEndReached={() => { if (listings.hasNextPage && !listings.isFetching) void listings.fetchNextPage(); }}
       refreshControl={<RefreshControl {...pull} />}
@@ -66,6 +78,7 @@ function Listings({ startWithDrafts }: { startWithDrafts: boolean }) {
         <View style={styles.header}>
           <Text variant="title" accessibilityRole="header">My listings</Text>
           <Button title="Share notes" onPress={() => router.push("/upload")} />
+          {counts.data && <Text variant="meta">{count(counts.data.views, "view")} on your notes, {count(counts.data.followers, "follower")}</Text>}
           <View style={styles.chips}>
             <Chip label={label("Shared", counts.data && counts.data.published + counts.data.pending)} selected={!drafts} onPress={() => setDrafts(false)} />
             <Chip label={label("Drafts", counts.data?.drafts)} selected={drafts} onPress={() => setDrafts(true)} />
@@ -82,17 +95,24 @@ function Listings({ startWithDrafts }: { startWithDrafts: boolean }) {
       }
       ListFooterComponent={listings.isFetchNextPageError ? <View style={styles.header}><Text>{message(listings.error)}</Text><Button title="Load more" quiet onPress={() => void listings.fetchNextPage()} /></View> : null}
       renderItem={({ item }) => (
+        <View style={styles.listing}>
         <View style={styles.row}>
-          <Cover note={{ ...item, scope: item.status === "APPROVED" ? item.scope : "CAMPUS_MATERIALS" }} width={52} />
+          <Cover note={{ ...item, unpublished: item.status !== "APPROVED" }} width={52} />
           <View style={styles.text}>
             <Text variant="item" numberOfLines={2}>{item.title}</Text>
             <Text variant="meta">{[statusText(item), scopeLabels[item.scope], price(item.priceMinor)].join(", ")}</Text>
+            {item.scope === "CAMPUS_MARKETPLACE" && <Text variant="meta" numberOfLines={1}>Pickup at {item.pickupLocation || "no address yet"}</Text>}
             <View style={styles.chips}>
+              <Chip label={open.includes(item.id) ? "Less" : "Details"} selected={open.includes(item.id)} onPress={() => setOpen(open.includes(item.id) ? open.filter(id => id !== item.id) : [...open, item.id])} />
               {item.status === "APPROVED" && item.scope !== "CAMPUS_MARKETPLACE" && <Chip label="Open" onPress={() => router.push(`/notes/${item.id}`)} />}
-              {item.status !== "PENDING" && <Chip label={item.status === "APPROVED" ? "Edit" : "Finish"} onPress={() => router.push(`/upload?id=${item.id}`)} />}
-              <Chip label="Delete" settled onPress={() => confirmDelete(item)} />
+              {["APPROVED", "DRAFT", "REJECTED"].includes(item.status ?? "DRAFT") && <Chip label={item.status === "APPROVED" ? "Edit" : "Finish"} onPress={() => router.push(`/upload?id=${item.id}`)} />}
+              {item.status === "DRAFT" && item.assetId && <Chip label="Publish" onPress={() => { if (!changing) publish.mutate(item); }} />}
+              {item.status === "APPROVED" && item.scope === "CAMPUS_MARKETPLACE" && <Chip label="Close" settled onPress={() => { if (!changing) confirmClose(item); }} />}
+              <Chip label="Delete" settled onPress={() => { if (!changing) confirmDelete(item); }} />
             </View>
           </View>
+        </View>
+        {open.includes(item.id) && <ListingDetails key={item.id + item.revision + item.status} listing={item} />}
         </View>
       )} />
   );
@@ -102,6 +122,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   header: { ...column, gap: space.lg, paddingVertical: space.lg },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  row: { ...column, flexDirection: "row", gap: space.lg, paddingVertical: space.lg },
+  listing: { ...column, gap: space.lg, paddingVertical: space.lg },
+  row: { flexDirection: "row", gap: space.lg },
   text: { flex: 1, gap: space.sm },
 });

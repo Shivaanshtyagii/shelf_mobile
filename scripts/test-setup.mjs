@@ -10,7 +10,7 @@ for (const name of Object.keys(process.env)) if (name.startsWith("EXPO_PUBLIC_")
 
 const source = new URL("../src/", import.meta.url);
 const native = new URL("./test-native.mjs", import.meta.url).href;
-const stubs = new Set(["expo-secure-store", "expo-file-system", "expo-web-browser", "expo-network", "expo-haptics", "react-native", "expo-router", "@/ui/feedback"]);
+const stubs = new Set(["expo-secure-store", "expo-file-system", "expo-web-browser", "expo-network", "expo-haptics", "react-native", "expo-router", "expo", "expo-image-manipulator", "expo-clipboard", "expo-print", "@/ui/feedback"]);
 
 registerHooks({
   resolve(specifier, context, next) {

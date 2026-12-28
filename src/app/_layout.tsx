@@ -9,12 +9,15 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ExploreQueryProvider } from "@/features/discovery/query-context";
+import { ClassifierHost } from "@/features/moderation/classifier-host";
+import { clearLeftovers } from "@/lib/note-files";
 import { queryClient } from "@/lib/query-client";
 import { restoreSession } from "@/lib/session";
 import { Toaster } from "@/ui/feedback";
 import { colors, fonts } from "@/ui/theme";
 
 void SplashScreen.preventAutoHideAsync();
+clearLeftovers();
 
 export const unstable_settings = { anchor: "(tabs)" };
 
@@ -44,6 +47,7 @@ export default function RootLayout() {
             }} />
             <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
           </Stack>
+          <ClassifierHost />
           <Toaster />
         </ExploreQueryProvider>
       </KeyboardProvider>

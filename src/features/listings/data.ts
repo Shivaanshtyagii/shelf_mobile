@@ -10,6 +10,28 @@ export type Counts = { published: number; drafts: number; pending: number; saved
 
 const rows = 20;
 
+/** Sends a finished draft as it is. The server refuses it when the draft changed somewhere else, or still lacks something. */
+export function usePublishDraft() {
+  const refresh = useRefreshListings();
+  return useMutation({
+    mutationFn: ({ id, revision }: Pick<Listing, "id" | "revision">) => api<Listing>(`/listings/${id}/publish`, { method: "POST", body: { revision } }),
+    onSuccess: saved => showToast(saved.status === "PENDING" ? "Sent. We’re checking it before it goes live." : "Published."),
+    onError: error => showToast(message(error)),
+    onSettled: (_data, _error, { id }) => refresh(id),
+  });
+}
+
+/** Takes an item off the marketplace once it is gone. */
+export function useCloseListing() {
+  const refresh = useRefreshListings();
+  return useMutation({
+    mutationFn: (id: string) => api<Listing>(`/listings/${id}/archive`, { method: "POST" }),
+    onSuccess: () => showToast("Closed. It’s under Drafts until you delete it."),
+    onError: error => showToast(message(error)),
+    onSettled: (_data, _error, id) => refresh(id),
+  });
+}
+
 /** Whether this environment has storage at all. Without it a listing can only be saved as a draft. */
 export function useCapabilities() {
   return useQuery({ queryKey: ["capabilities"], queryFn: ({ signal }) => api<{ assets: boolean }>("/capabilities", { signal }) });

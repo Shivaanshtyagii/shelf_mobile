@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { View } from "react-native";
 import { MembersOnly } from "@/features/account/members-only";
 import { useMember } from "@/features/account/session";
+import { statusLabel, type Appeal, type Report } from "@/features/moderation/data";
 import { api } from "@/lib/api";
+import { relative } from "@/lib/format";
 import { useSignedIn } from "@/lib/session";
 import { Divider } from "@/ui/controls";
 import { Loading, Page } from "@/ui/page";
@@ -10,8 +12,6 @@ import { Text } from "@/ui/text";
 import { space } from "@/ui/theme";
 import { usePickups } from "./data";
 import { PickupList } from "./pickup-list";
-
-type Report = { id: string; reason: string; status: string; response?: string | null };
 
 /** Pickups in progress, and what happened to reports. */
 export function Activity() {
@@ -21,8 +21,10 @@ export function Activity() {
 function ActivityList() {
   const viewer = useMember();
   const pickups = usePickups();
-  const reports = useQuery({ queryKey: ["reports"], enabled: useSignedIn(), queryFn: ({ signal }) => api<{ reports: Report[]; appeals: Report[] }>("/moderation/mine", { signal }) });
-  const sent = reports.data && [...reports.data.reports.map(row => ({ kind: "Report", ...row })), ...reports.data.appeals.map(row => ({ kind: "Appeal", ...row }))];
+  const reports = useQuery({ queryKey: ["reports"], enabled: useSignedIn(), queryFn: ({ signal }) => api<{ reports: Report[]; appeals: Appeal[] }>("/moderation/mine", { signal }) });
+  const sent = reports.data && [
+    ...reports.data.reports.map(row => ({ kind: "Report", title: row.listingTitle, ...row })), ...reports.data.appeals.map(row => ({ kind: "Appeal", title: undefined, ...row })),
+  ];
   return (
     <Page title="Activity">
       <View>
@@ -35,13 +37,15 @@ function ActivityList() {
         <Text variant="heading" accessibilityRole="header">Reports and appeals</Text>
         <Loading query={reports} title="Your reports didn’t load" />
         {sent?.length === 0 && <Text variant="meta">You have no reports or appeals.</Text>}
-        {sent?.map(({ kind, id, reason, status, response }, index) => (
+        {sent?.map(({ kind, title, id, reason, status, response, createdAt }, index) => (
           <View key={id}>
             {index > 0 && <Divider />}
             <View style={{ paddingVertical: space.md }}>
-              <Text variant="label">{kind}, {status.toLowerCase().replaceAll("_", " ")}</Text>
+              <Text variant="label">{kind}, {statusLabel(status).toLowerCase()}</Text>
+              {title && <Text variant="item">{title}</Text>}
               <Text>{reason}</Text>
-              {response && <Text variant="meta">{response}</Text>}
+              {response && <Text variant="meta">Answer: {response}</Text>}
+              {createdAt && <Text variant="meta">Sent {relative(createdAt).replace(/^(\d.*)$/, "$1 ago").toLowerCase()}</Text>}
             </View>
           </View>
         ))}

@@ -15,6 +15,34 @@ export async function startApp({ base = "/api", bearer = false, ...options } = {
   return { mock, origin, session: await load("lib/session.ts"), ...await load("lib/api.ts"), ...await load("lib/errors.ts") };
 }
 
+/**
+ * Plays the image classifier, which on a phone runs in a web view. `score` gets each picture's address
+ * and answers with a number, or with undefined when it can't look.
+ */
+export async function startClassifier(score = () => 0) {
+  const { currentJob, settle, subscribe } = await load("lib/classifier.ts");
+  const seen = [];
+  const answer = () => {
+    const job = currentJob();
+    if (!job || seen.includes(job.id)) return;
+    seen.push(job.id);
+    setImmediate(() => settle(job.id, score(Buffer.from(job.image.split(",")[1], "base64").toString())));
+  };
+  subscribe(answer);
+  return seen;
+}
+
+/** Keeps back the answers to requests whose address matches `pattern`, until the function it returns is called. */
+export function holdAnswers(pattern) {
+  const real = globalThis.fetch, { promise, resolve } = Promise.withResolvers();
+  globalThis.fetch = async (url, options) => {
+    const response = await real(url, options);
+    if (new RegExp(pattern).test(String(url))) await promise;
+    return response;
+  };
+  return () => { globalThis.fetch = real; resolve(); };
+}
+
 let files = 0;
 /** A PDF of about `size` bytes in the temporary folder, as the document picker would hand over. */
 export function pdfFile(size = 2000, text = "") {

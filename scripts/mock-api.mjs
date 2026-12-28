@@ -6,6 +6,8 @@
 //   adb reverse tcp:8787 tcp:8787        (Android emulator)
 //
 // Sign in with any email and the password "shelfhub". riya@example.com already has notes, messages and a verified college.
+// mod@example.com is a moderator with a queue to work through.
+// A password reset prints its link here instead of sending an email.
 // New accounts are verified with the code 123456, and "taken@example.com" is always taken.
 // Signing in with an unknown email that starts with "new" gives a member who still has to verify it.
 //
@@ -72,6 +74,11 @@ function cover(note) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="188" height="256" viewBox="0 0 188 306"><rect width="188" height="306" fill="#fffef9"/><path d="M18 0v306" stroke="#e7a3a3"/><text x="24" y="40" font-family="serif" font-size="17" fill="${ink}">${note.subject.replace(/[<&]/g, "")}</text><text x="24" y="62" font-family="serif" font-size="12" fill="${ink}">${(note.topics?.[0] ?? "").replace(/[<&]/g, "")}</text>${lines}</svg>`;
 }
 
+function portrait(name) {
+  const hue = [...name].reduce((sum, letter) => sum + letter.charCodeAt(0) * 7, 0) % 360;
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="hsl(${hue} 45% 78%)"/><circle cx="80" cy="62" r="30" fill="hsl(${hue} 40% 35%)"/><path d="M22 160a58 58 0 0 1 116 0" fill="hsl(${hue} 40% 35%)"/></svg>`);
+}
+
 /** Reads a multipart/form-data body into { name: { data, type } }. */
 function parseForm(body, contentType) {
   const boundary = contentType.match(/boundary="?([^";]+)"?/)?.[1];
@@ -94,7 +101,7 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
   const now = Date.now();
   const ago = hours => new Date(now - hours * hour).toISOString();
   /** Tests flip these to make the next answers fail. Counters run down to zero. */
-  const faults = { rejectTokens: false, tokenDown: 0, partFails: 0, partExpired: 0, dropEtag: false, completeFails: 0, listingCreateLost: 0, storageDown: false, html: 0 };
+  const faults = { rejectTokens: false, tokenDown: 0, partFails: 0, partExpired: 0, dropEtag: false, completeFails: 0, listingCreateLost: 0, storageDown: false, html: 0, failing: "" };
   const seen = { views: 0, requests: [], leaks: [], mints: 0 };
 
   const people = new Map();
@@ -109,10 +116,12 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
   addPerson("m1", "arjun_v", "Arjun Verma", home);
   addPerson("m2", "meher", "Meher Kaur", home);
   addPerson("m3", "kabir_notes", "Kabir Anand Krishnamurthy");
+  addPerson("m9", "shelf_mod", "Mira Moderator", { moderator: true });
   people.get("m0").profile = { profileVersion: 1, fullName: "Riya Sen", collegeCode: "C-1", collegeName: colleges[0].name, course: "B.Tech", specialisation: "Computer Science", about: "Second-year student who draws every diagram twice." };
   people.get("m0").saved.add("n3");
   accounts.set("riya@example.com", { email: "riya@example.com", password: "shelfhub", verified: true, id: "m0" });
   accounts.set("arjun@example.com", { email: "arjun@example.com", password: "shelfhub", verified: true, id: "m1" });
+  accounts.set("mod@example.com", { email: "mod@example.com", password: "shelfhub", verified: true, id: "m9" });
 
   function addAccount(email, password, name, verified) {
     const id = "u" + (accounts.size + 1);
@@ -135,8 +144,11 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
   const seeded = (id, fields) => listings.push({ status: "APPROVED", publishedAt: ago(9), revision: 1, assetId: "seed-" + id, institutionId: "col1", extraPhotoCount: 0, pages: null, baseLikes: 0, likedBy: new Set(), downloads: 0, views: 0, rating: null, reviewCount: 0, reviews: new Map(), id, ...fields });
   seeded("c1", { scope: "CAMPUS_MATERIALS", title: "Data structures, mid-sem 2026", subject: "Data Structures", branch: "Computer Science", semester: 3, materialType: "MID_SEM", priceMinor: 0, ownerId: "m1", description: "Scanned paper with worked answers.", pages: 6 });
   seeded("c2", { scope: "CAMPUS_MATERIALS", title: "Fluid mechanics lab manual", subject: "Fluid Mechanics", branch: "Mechanical Engineering", semester: 4, materialType: "LAB_MANUAL", priceMinor: 0, ownerId: "m2", description: "All ten experiments with readings.", pages: 31 });
-  seeded("i1", { scope: "CAMPUS_MARKETPLACE", title: "Scientific calculator", subject: "Marketplace", description: "Works perfectly. Cover included.", priceMinor: 45000, saleType: "NEGOTIABLE", itemCondition: "GOOD", marketplaceItemCode: "calc-sci", brandModel: "FX-991", pickupLocation: "Library gate", ownerId: "m1" });
+  seeded("i1", { scope: "CAMPUS_MARKETPLACE", title: "Scientific calculator", subject: "Marketplace", description: "Works perfectly. Cover included.", priceMinor: 45000, saleType: "NEGOTIABLE", itemCondition: "GOOD", marketplaceItemCode: "calc-sci", brandModel: "FX-991", pickupLocation: "Library gate", pickupPlaceId: "ChIJmocklibrary", extraPhotoCount: 2, ownerId: "m1" });
   seeded("i2", { scope: "CAMPUS_MARKETPLACE", title: "Lab coat, size M", subject: "Marketplace", description: "Used for one semester.", priceMinor: 0, saleType: "GIVEAWAY", itemCondition: "FAIR", marketplaceItemCode: "coat", pickupLocation: "Hostel 4", ownerId: "m0" });
+  seeded("w1", { scope: "EXPLORE", title: "Electrochemistry in ten pages", subject: "Chemistry", examName: "JEE Main", topics: ["Electrochemistry"], institutionId: null, materialType: "NOTES", priceMinor: 0, ownerId: "m2", description: "Cells, Nernst and the tricky sign conventions.", pages: 10, status: "PENDING", publishedAt: null });
+  seeded("w2", { scope: "CAMPUS_MARKETPLACE", title: "Drafting table", subject: "Marketplace", description: "Folds flat. One small scratch.", priceMinor: 120000, saleType: "FIXED_PRICE", itemCondition: "GOOD", pickupLocation: "Workshop block", extraPhotoCount: 1, ownerId: "m2", status: "PENDING", publishedAt: null });
+  seeded("r1", { scope: "EXPLORE", title: "Scanned textbook, chapter 4", subject: "Physics", examName: "JEE Main", topics: ["Waves"], institutionId: null, materialType: "NOTES", priceMinor: 0, ownerId: "m0", description: "Chapter four.", pages: 18, status: "REJECTED", publishedAt: null });
 
   const comments = [];
   const comment = (materialId, id, authorId, content, hours, likes = 0, parentId = null) => {
@@ -157,10 +169,24 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
     { id: 2, from: "m0", to: "m1", body: "Yes, it is.", sent_at: ago(5), delivered: true, read: true },
     { id: 3, from: "m1", to: "m0", body: "Great. Can we meet at the library?", sent_at: ago(1), delivered: false, read: false },
   ];
+  const checks = new Map([
+    ["w1", { status: "PENDING_REVIEW", reasons: ["Client scan requires review"], sampled: [1, 3, 5, 8, 10], flagged: [3], snippet: null }],
+    ["w2", { status: "PENDING_REVIEW", reasons: ["First-time or unverified uploader"], sampled: [], flagged: [], snippet: null }],
+  ]);
+  const decisions = [{ id: 1, targetId: "r1", revision: 1, outcome: "REJECTED", reason: "These pages are copied from a published book.", createdAt: ago(30) }];
+  const appeals = [];
+  const pendingPhotos = [{ asset_id: "photo-new-m2", owner_id: "m2", moderation_status: "PENDING_REVIEW", flag_reason: "Server moderation is not configured" }];
+  const directory = [{ id: "d1", memberId: "m3", kind: "INSTITUTION", institutionId: null, name: "Riverside Polytechnic", detail: "Government college in Nashik", status: "PENDING" }];
+  const resets = new Map();
   const pickups = [{ id: "k1", listingId: "i2", listingTitle: "Lab coat, size M", buyerId: "m1", sellerId: "m0", status: "REQUESTED", meetingLocation: null, meetingTime: null }];
-  const reports = [], memberReviews = new Map();
+  const reports = [{ id: "q1", by: "m1", listingId: "n5", reason: "Two of the diagrams are labelled the wrong way round.", status: "PENDING", response: null, createdAt: ago(12) }], memberReviews = new Map();
   const files = new Map(), documents = new Map();
   const sessions = new Map(), tokens = new Map(), challenges = new Map(), verifiers = new Map();
+  for (const id of ["m0", "m1", "m2"]) {
+    people.get(id).photo = "photo-" + id;
+    files.set("photo-" + id, { data: portrait(people.get(id).displayName), type: "image/svg+xml", owner: id, kind: "PHOTO" });
+  }
+  files.set("photo-new-m2", { data: portrait("Meher, new"), type: "image/svg+xml", owner: "m2", kind: "PHOTO" });
   let origin = "http://localhost";
 
   const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -198,7 +224,24 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
         if (body.otp !== "123456" || !accounts.has(body.email)) throw new Problem(400, "Invalid OTP", "INVALID_OTP");
         accounts.get(body.email).verified = true;
         return { json: { status: true, token: null, user: { emailVerified: true } } };
-      case "/request-password-reset": return { json: { status: true } };
+      case "/request-password-reset": {
+        // Neon accepts only an address on a trusted website. Whether the account exists is never said.
+        if (!body.redirectTo?.startsWith(headers.origin + "/")) throw new Problem(403, "Invalid redirectURL", "INVALID_REDIRECT_URL");
+        if (accounts.has(body.email)) {
+          const token = randomUUID().replaceAll("-", "");
+          resets.set(token, body.email);
+          if (log) console.log("Password reset: adb shell am start -a android.intent.action.VIEW -d 'shelfhub://reset-password?token=" + token + "'");
+        }
+        return { json: { status: true } };
+      }
+      case "/reset-password": {
+        const account = accounts.get(resets.get(body.token));
+        if (!account) throw new Problem(400, "Invalid token", "INVALID_TOKEN");
+        if (!(body.newPassword?.length >= 8)) throw new Problem(400, "Password too short", "PASSWORD_TOO_SHORT");
+        resets.delete(body.token);
+        account.password = body.newPassword;
+        return { json: { status: true } };
+      }
       case "/token": {
         const account = sessionOf(headers);
         if (faults.tokenDown > 0) { faults.tokenDown--; throw new Problem(503, "Unavailable"); }
@@ -264,12 +307,24 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
     const enabled = query.get("enabled") === "true";
     const me = viewerToken && people.get(viewerToken.account.id);
     const member = () => me ?? (() => { throw new Problem(401, "Sign in to continue."); })();
+    const moderator = () => { member(); if (!me.moderator) throw new Problem(403, "Moderator access is required."); return me; };
+    const reason = (value = body.reason) => { if (!value?.trim() || value.length > 800) bad("Check the value for reason."); return value.trim(); };
+    const decided = (row, outcome) => decisions.unshift({ id: decisions.length + 1, targetId: row.id, revision: row.revision, outcome, reason: reason(), createdAt: new Date().toISOString() });
+    const reported = ({ by, ...row }) => { const about = listings.find(item => item.id === row.listingId); return { ...row, reporterId: by, listingTitle: about?.title ?? null, listingScope: about?.scope ?? null }; };
     const verified = () => { member(); if (!viewerToken.verified) throw new Problem(403, "Verify your email first."); return me; };
     const campusOf = person => colleges.find(college => college.code === person?.college)?.id;
     const visible = row => row?.status === "APPROVED" && (row.scope !== "CAMPUS_MARKETPLACE" || (me && row.institutionId === campusOf(me)));
     const find = id => { const row = listings.find(item => item.id === id); if (!visible(row)) throw new Problem(404, "Listing unavailable."); return row; };
     const note = id => { const row = find(id); if (row.scope === "CAMPUS_MARKETPLACE") throw new Problem(404, "Note unavailable."); return row; };
     const owned = id => { member(); const row = listings.find(item => item.id === id && item.ownerId === me.id); if (!row) throw new Problem(404, "Listing unavailable."); return row; };
+    /** The stored file behind a listing. Seeded listings get theirs when somebody first asks. */
+    const attached = (row, photo = 0) => {
+      const key = photo ? row.photos?.[photo - 1] ?? `${row.assetId}-${photo}` : row.assetId;
+      if (!files.has(key)) files.set(key, row.scope === "CAMPUS_MARKETPLACE"
+        ? { data: Buffer.from(cover({ ...row, id: row.id + "x".repeat(photo), subject: row.title, topics: [`Photo ${photo + 1}`] })), type: "image/svg+xml", owner: row.ownerId }
+        : { data: pdf(row.title, row.pages ?? 3), type: "application/pdf", owner: row.ownerId });
+      return key;
+    };
     const metrics = row => ({ likes: row.baseLikes + row.likedBy.size, liked: Boolean(me && row.likedBy.has(me.id)), downloads: row.downloads, rating: row.rating, reviews: row.reviewCount, pages: row.pages });
     const response = ({ pages, baseLikes, likedBy, downloads, views, rating, reviewCount, reviews, photos, ...row }) => ({ scanInProgress: false, ...row });
     const card = row => { const { status, assetId, revision, institutionId, scanInProgress, ...rest } = response(row); return { ...rest, metrics: row.scope === "CAMPUS_MARKETPLACE" ? null : metrics(row) }; };
@@ -328,7 +383,7 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
     if (path === "/auth/me") {
       member();
       if (method === "PUT") { if (!body.displayName?.trim() || body.displayName.length > 80) bad("Check the value for displayName."); me.displayName = body.displayName.trim(); }
-      return { json: { id: me.id, email: viewerToken.account.email, displayName: me.displayName, verified: viewerToken.verified, photoAssetId: me.photo, role: "MEMBER" } };
+      return { json: { id: me.id, email: viewerToken.account.email, displayName: me.displayName, verified: viewerToken.verified, photoAssetId: me.photo, role: me.moderator ? "MODERATOR" : "MEMBER" } };
     }
     if (path === "/account/profile") {
       member();
@@ -344,7 +399,13 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
     if (path === "/account/profile/photo" && method === "PUT") {
       verified();
       if (!files.has(body.assetId)) bad("Choose an available, scanned attachment of the correct type.");
+      if (pendingPhotos.some(row => row.owner_id === me.id)) throw new Problem(409, "A profile photo is already awaiting review.");
+      pendingPhotos.push({ asset_id: body.assetId, owner_id: me.id, moderation_status: "PENDING_REVIEW", flag_reason: body.clientFlagHint ? "Potential explicit content" : "Server moderation is not configured" });
       return { status: 202, json: { status: "PENDING_REVIEW" } };
+    }
+    if ((match = path.match(/^\/(?:account\/profile|messages\/people\/([\w-]+))\/photo\/([\w-]+)$/)) && method === "GET") {
+      if (member() && (people.get(match[1] ?? me.id)?.photo !== match[2])) throw new Problem(404, "Profile photo unavailable.");
+      return { status: 302, headers: { Location: link(match[2]) } };
     }
     if ((match = path.match(/^\/account\/college-verification(?:\/(email|confirm))?$/))) {
       member();
@@ -374,7 +435,7 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
       const size = body.files?.[0]?.sizeBytes;
       if (body.type !== "PDF" || !(size > 0) || size > 256 * 1024 ** 2) bad("A document can contain up to 256 MiB.");
       const id = randomUUID();
-      documents.set(id, { id, owner: me.id, size, status: "INITIATED", parts: [], polls: 0 });
+      documents.set(id, { id, owner: me.id, size, status: "INITIATED", parts: [], polls: 0, signals: body.clientModerationSignals });
       return { status: 201, json: { id, status: "INITIATED" } };
     }
     if ((match = path.match(/^\/documents\/([\w-]+)(?:\/uploads\/1\/(urls|complete))?$/))) {
@@ -407,7 +468,7 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
       }
       if (document.status === "PROCESSING" && ++document.polls >= polls) {
         document.status = document.data.includes("REJECTME") ? "FAILED" : "READY";
-        if (document.status === "READY") files.set(document.id, { data: document.data, type: "application/pdf", owner: me.id, kind: "PDF" });
+        if (document.status === "READY") files.set(document.id, { data: document.data, type: "application/pdf", owner: me.id, kind: "PDF", signals: document.signals });
       }
       return { json: { id: document.id, status: document.status, errorReason: document.status === "FAILED" ? "This PDF did not pass its safety check." : null, originalUrl: document.status === "READY" ? link(document.id) : null } };
     }
@@ -421,11 +482,16 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
     if (path === "/listings/mine") {
       member();
       const drafts = query.get("drafts") === "true", page = Number(query.get("page") || 0), title = (query.get("title") ?? "").toLowerCase();
-      const mine = listings.filter(row => row.ownerId === me.id && ["DRAFT", "REJECTED"].includes(row.status) === drafts && row.status !== "ARCHIVED"
+      const mine = listings.filter(row => row.ownerId === me.id && ["DRAFT", "REJECTED", "ARCHIVED"].includes(row.status) === drafts
         && row.title.toLowerCase().includes(title) && (!query.get("scope") || row.scope === query.get("scope")));
       // One more than a page, which is how the server says there is another.
       const rows = mine.slice(page * 20, page * 20 + 21).map(response);
-      for (const row of mine) if (row.scanInProgress) { row.scanInProgress = false; row.status = "APPROVED"; row.publishedAt = new Date().toISOString(); }
+      for (const row of mine) if (row.scanInProgress) {
+        row.scanInProgress = false;
+        // A hint from the phone keeps the listing private until a person has looked.
+        if (row.clientSignals?.some(signal => signal.clientFlagHint)) checks.set(row.id, { status: "PENDING_REVIEW", reasons: ["Client scan requires review"], sampled: row.clientSignals[0].sampledPages, flagged: [], snippet: null });
+        else { row.status = "APPROVED"; row.publishedAt = new Date().toISOString(); }
+      }
       return { json: rows };
     }
     if (path === "/listings" && method === "POST" || (method === "PUT" && (match = path.match(/^\/listings\/([\w-]+)$/)))) {
@@ -451,21 +517,46 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
       if (!previous && faults.listingCreateLost > 0) { faults.listingCreateLost--; return { drop: true }; }
       return { json: response(row) };
     }
+    if ((match = path.match(/^\/listings\/([\w-]+)\/attachment$/))) {
+      member();
+      const row = listings.find(item => item.id === match[1]), photo = Number(query.get("photo") || 0);
+      if (!row || (row.ownerId !== me.id && !(me.moderator && row.status === "PENDING")) || row.status === "ARCHIVED" || !row.assetId) throw new Problem(404, "Attachment unavailable.");
+      if (photo > row.extraPhotoCount) throw new Problem(404, "Photo unavailable.");
+      return { status: 302, headers: { Location: link(attached(row, photo)) } };
+    }
+    if (method === "POST" && (match = path.match(/^\/listings\/([\w-]+)\/(publish|archive)$/))) {
+      const row = owned(match[1]);
+      if (match[2] === "archive") { row.status = "ARCHIVED"; row.assetId = null; return { json: response(row) }; }
+      if (row.status !== "DRAFT" || row.revision !== body.revision) throw new Problem(409, "This draft has changed. Refresh My Stuff before publishing.");
+      if (!row.assetId) bad("Add an attachment before publishing.");
+      Object.assign(row, { status: "PENDING", scanInProgress: true });
+      return { json: response(row) };
+    }
     if ((match = path.match(/^\/listings\/([\w-]+)$/))) {
       const row = owned(match[1]);
       if (method === "DELETE") { listings.splice(listings.indexOf(row), 1); return { status: 204 }; }
       return { json: response(row) };
     }
 
-    if (path === "/saved-notes") { member(); const offset = Number(query.get("offset") || 0); return { json: [...me.saved].filter(id => listings.some(row => row.id === id)).slice(offset, offset + 50).map(id => ({ id, title: listings.find(row => row.id === id).title })) }; }
+    if (path === "/saved-notes") { member(); const offset = Number(query.get("offset") || 0); return { json: [...me.saved].filter(id => listings.some(row => row.id === id)).slice(offset, offset + 50).map(id => listings.find(row => row.id === id)).map(row => ({ id: row.id, title: row.title, scope: row.scope, published_at: row.publishedAt })) }; }
+    if ((match = path.match(/^\/campus\/([\w-]+)\/preview$/))) {
+      member();
+      const row = note(match[1]), key = "cover-" + row.id;
+      if (row.scope !== "CAMPUS_MATERIALS") throw new Problem(404, "Preview unavailable.");
+      files.set(key, { data: Buffer.from(cover(row)), type: "image/svg+xml" });
+      return { status: 302, headers: { Location: link(key) } };
+    }
     if ((match = path.match(/^\/explore\/([\w-]+)\/preview$/))) return { type: "image/svg+xml", raw: Buffer.from(cover(note(match[1]))) };
     if ((match = path.match(/^\/(?:published\/([\w-]+)\/file|notes\/([\w-]+)\/download)$/))) {
-      const row = find(match[1] ?? match[2]), preview = query.get("preview") === "true";
+      // Spring serves the file of anything published by its id. Only the pages that list items check the college.
+      const row = match[1] ? listings.find(item => item.id === match[1] && item.status === "APPROVED") ?? find(match[1]) : find(match[2]), preview = query.get("preview") === "true";
       if (row.priceMinor && row.scope !== "CAMPUS_MARKETPLACE" && !preview && !(match[2] && me?.id === row.ownerId)) throw new Problem(403, "Only the preview is available for paid materials.");
       if (match[2]) row.downloads++;
-      const key = preview ? row.id + "-preview" : row.assetId;
-      if (row.scope === "CAMPUS_MARKETPLACE" && !files.has(key)) files.set(key, { data: Buffer.from(cover({ ...row, subject: row.title })), type: "image/svg+xml" });
-      if (!files.has(key)) files.set(key, { data: pdf(row.title, preview ? 5 : row.pages ?? 3), type: "application/pdf" });
+      const photo = Number(query.get("photo") || 0);
+      if (photo > row.extraPhotoCount) throw new Problem(404, "Photo unavailable.");
+      if (!preview) return { status: 302, headers: { Location: link(attached(row, photo)) } };
+      const key = row.id + "-preview";
+      if (!files.has(key)) files.set(key, { data: pdf(row.title, 5), type: "application/pdf" });
       return { status: 302, headers: { Location: link(key) } };
     }
     if ((match = path.match(/^\/notes\/([\w-]+)$/))) {
@@ -530,6 +621,8 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
       if (!person) throw new Problem(404, "Member profile unavailable.");
       if (!memberReviews.has(person.id)) memberReviews.set(person.id, new Map());
       if (match[2]) {
+        // Spring reads a profile by id or username, but takes only the id for changes.
+        if (!people.has(match[1])) bad("Check the value for id.");
         if (member().id === person.id) bad("Choose another member.");
         if (match[2] === "rating") memberReviews.get(person.id).set(me.id, review());
         else if (enabled) me.following.add(person.id); else me.following.delete(person.id);
@@ -548,10 +641,10 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
 
     const entry = row => {
       const outgoing = row.from === me.id, peer = people.get(outgoing ? row.to : row.from);
-      return { id: row.id, body: row.body, filename: row.filename ?? null, sent_at: row.sent_at, outgoing, delivered: row.delivered, unread: !row.read, peer: peer.id, peer_name: peer.displayName, display_name: outgoing ? me.displayName : peer.displayName, photo_asset_id: null };
+      return { id: row.id, body: row.body, filename: row.filename ?? null, sent_at: row.sent_at, outgoing, delivered: row.delivered, unread: !row.read, peer: peer.id, peer_name: peer.displayName, display_name: outgoing ? me.displayName : peer.displayName, peer_photo_asset_id: peer.photo };
     };
-    if (path === "/messages/people") { member(); const q = query.get("q").toLowerCase(); return { json: [...people.values()].filter(row => row.id !== me.id && (row.username.includes(q) || row.displayName.toLowerCase().includes(q))).map(row => ({ id: row.id, display_name: row.displayName, username: row.username, photo_asset_id: null })) }; }
-    if ((match = path.match(/^\/messages\/people\/([\w-]+)$/))) { member(); const row = people.get(match[1]); if (!row) throw new Problem(404, "Member unavailable."); return { json: { id: row.id, displayName: row.displayName, username: row.username, photoAssetId: null } }; }
+    if (path === "/messages/people") { member(); const q = query.get("q").toLowerCase(); return { json: [...people.values()].filter(row => row.id !== me.id && (row.username.includes(q) || row.displayName.toLowerCase().includes(q))).map(row => ({ id: row.id, display_name: row.displayName, username: row.username, photo_asset_id: row.photo })) }; }
+    if ((match = path.match(/^\/messages\/people\/([\w-]+)$/))) { member(); const row = people.get(match[1]); if (!row) throw new Problem(404, "Member unavailable."); return { json: { id: row.id, displayName: row.displayName, username: row.username, photoAssetId: row.photo } }; }
     if (path === "/messages/unread") { member(); return { json: messages.filter(row => row.to === me.id && !row.read).length }; }
     if (path === "/messages/delivered") { member(); for (const row of messages) if (row.to === me.id && body.ids.includes(row.id)) row.delivered = true; return {}; }
     if ((match = path.match(/^\/messages\/files\/(\d+)$/))) {
@@ -566,7 +659,7 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
       for (const row of messages) if ([row.from, row.to].includes(me.id)) latest.set(row.from === me.id ? row.to : row.from, row);
       const undelivered = peer => messages.findLast(row => row.from === peer && row.to === me.id && !row.delivered)?.id;
       return { json: [...latest].sort((a, b) => b[1].id - a[1].id).slice(Number(query.get("offset") || 0)).slice(0, 50).map(([peer, row]) => ({
-        ...entry(row), display_name: people.get(peer).displayName, delivery_id: undelivered(peer), unread_count: messages.filter(item => item.from === peer && item.to === me.id && !item.read).length,
+        ...entry(row), display_name: people.get(peer).displayName, photo_asset_id: people.get(peer).photo, delivery_id: undelivered(peer), unread_count: messages.filter(item => item.from === peer && item.to === me.id && !item.read).length,
       })) };
     }
     if ((match = path.match(/^\/messages\/([\w-]+)(\/read)?$/))) {
@@ -584,6 +677,7 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
       return { json: messages.filter(row => [row.from, row.to].includes(me.id) && [row.from, row.to].includes(peer) && row.id < before).slice(-50).reverse().map(entry) };
     }
 
+    const offered = row => { const item = listings.find(entry => entry.id === row.listingId); return { ...row, pickupLocation: item?.pickupLocation ?? null, pickupPlaceId: item?.pickupPlaceId ?? null }; };
     if (path === "/pickup") {
       if (method === "POST") {
         verified();
@@ -591,10 +685,10 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
         if (row.scope !== "CAMPUS_MARKETPLACE" || row.ownerId === me.id) bad("Choose a campus item offered by another seller.");
         if (pickups.some(item => item.listingId === row.id && ["REQUESTED", "ACCEPTED"].includes(item.status))) throw new Problem(409, "This item is already reserved.");
         pickups.push({ id: "k" + sequence++, listingId: row.id, listingTitle: row.title, buyerId: me.id, sellerId: row.ownerId, status: "REQUESTED", meetingLocation: null, meetingTime: null });
-        return { json: pickups.at(-1) };
+        return { json: offered(pickups.at(-1)) };
       }
       member();
-      return { json: pickups.filter(row => [row.buyerId, row.sellerId].includes(me.id) && (!query.get("peer") || [row.buyerId, row.sellerId].includes(query.get("peer")))) };
+      return { json: pickups.filter(row => [row.buyerId, row.sellerId].includes(me.id) && (!query.get("peer") || [row.buyerId, row.sellerId].includes(query.get("peer")))).map(offered) };
     }
     if ((match = path.match(/^\/pickup\/([\w-]+)$/))) {
       verified();
@@ -605,15 +699,90 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
       if (!allowed) throw new Problem(409, "This pickup cannot move to the selected status.");
       if (body.status === "ACCEPTED" && (!body.meetingLocation?.trim() || !(Date.parse(body.meetingTime) > Date.now()))) bad("Provide a public meeting location and a future time.");
       Object.assign(row, { status: body.status, ...(body.status === "ACCEPTED" && { meetingLocation: body.meetingLocation, meetingTime: body.meetingTime }) });
-      return { json: row };
+      return { json: offered(row) };
     }
-    if ((match = path.match(/^\/moderation\/listings\/([\w-]+)\/reports$/))) { member(); find(match[1]); if (!body.reason?.trim()) bad("Check the value for reason."); reports.push({ id: randomUUID(), by: me.id, listingId: match[1], reason: body.reason, status: "OPEN", response: null }); return {}; }
-    if (path === "/moderation/mine") { member(); return { json: { reports: reports.filter(row => row.by === me.id), appeals: [] } }; }
+    if ((match = path.match(/^\/moderation\/listings\/([\w-]+)\/reports$/))) {
+      verified();
+      find(match[1]);
+      if (reports.some(row => row.by === me.id && row.listingId === match[1] && row.status === "PENDING")) throw new Problem(409, "This change conflicts with an existing record.");
+      reports.push({ id: randomUUID(), by: me.id, listingId: match[1], reason: reason(), status: "PENDING", response: null, createdAt: new Date().toISOString() });
+      return {};
+    }
+    if (path === "/moderation/mine") { member(); return { json: { reports: reports.filter(row => row.by === me.id).map(reported), appeals: appeals.filter(row => row.memberId === me.id) } }; }
+    if ((match = path.match(/^\/moderation\/listings\/([\w-]+)\/history$/))) {
+      verified();
+      if (!me.moderator) owned(match[1]);
+      return { json: decisions.filter(row => row.targetId === match[1]) };
+    }
+    if ((match = path.match(/^\/moderation\/decisions\/(\d+)\/appeals$/))) {
+      verified();
+      const decision = decisions.find(row => row.id === Number(match[1]) && ["REJECTED", "ARCHIVED"].includes(row.outcome));
+      if (!decision) throw new Problem(404, "This decision cannot be appealed.");
+      owned(decision.targetId);
+      if (appeals.some(row => row.decisionId === decision.id)) throw new Problem(409, "This change conflicts with an existing record.");
+      appeals.push({ id: randomUUID(), decisionId: decision.id, memberId: me.id, reason: reason(), status: "PENDING", response: null, createdAt: new Date().toISOString() });
+      return {};
+    }
+    if (path === "/moderation/queue") {
+      moderator();
+      const waiting = listings.filter(row => row.status === "PENDING");
+      return { json: { listings: waiting.map(response), sellers: [], reports: reports.filter(row => row.status === "PENDING").map(reported), appeals: appeals.filter(row => row.status === "PENDING"),
+        contentChecks: waiting.filter(row => checks.has(row.id)).map(row => {
+          const check = checks.get(row.id);
+          return { listing_id: row.id, moderation_status: check.status, moderation_provider: "MOCK", sampled_pages: JSON.stringify(check.sampled), flagged_page_numbers: JSON.stringify(check.flagged), flag_reasons: JSON.stringify(check.reasons), text_snippet: check.snippet, moderated_at: null };
+        }) } };
+    }
+    if ((match = path.match(/^\/moderation\/listings\/([\w-]+)(\/takedown)?$/)) && method === "POST") {
+      moderator();
+      const row = listings.find(item => item.id === match[1]);
+      if (!row) throw new Problem(404, "Listing unavailable.");
+      if (match[2]) {
+        if (row.status !== "APPROVED") throw new Problem(409, "Only published listings can be taken down.");
+        decided(row, "ARCHIVED");
+        row.status = "ARCHIVED";
+        return {};
+      }
+      if (row.revision !== body.revision) throw new Problem(409, "The listing revision has changed.");
+      if (row.status !== "PENDING") throw new Problem(409, "The listing is no longer under review.");
+      if (!["APPROVED", "REJECTED"].includes(body.outcome)) bad("Choose a valid review outcome.");
+      decided(row, body.outcome);
+      Object.assign(row, { status: body.outcome, scanInProgress: false, ...(body.outcome === "APPROVED" && { publishedAt: new Date().toISOString() }) });
+      return {};
+    }
+    if ((match = path.match(/^\/moderation\/(reports|appeals)\/([\w-]+)$/))) {
+      moderator();
+      const row = (match[1] === "reports" ? reports : appeals).find(item => item.id === match[2] && item.status === "PENDING");
+      if (!row) throw new Problem(409, `This ${match[1].slice(0, -1)} is no longer pending.`);
+      Object.assign(row, { response: reason(), status: body.accepted ? match[1] === "reports" ? "RESOLVED" : "UPHELD" : "DISMISSED" });
+      return {};
+    }
+    if (path === "/moderation/photos") { moderator(); return { json: pendingPhotos }; }
+    if ((match = path.match(/^\/moderation\/photos\/([\w-]+)(\/preview)?$/))) {
+      moderator();
+      const row = pendingPhotos.find(item => item.asset_id === match[1]);
+      if (match[2]) { if (!row) throw new Problem(404, "Photo unavailable."); return { status: 302, headers: { Location: link(row.asset_id) } }; }
+      if (!row) throw new Problem(409, "Photo is no longer awaiting review.");
+      reason();
+      if (body.accepted) people.get(row.owner_id).photo = row.asset_id;
+      pendingPhotos.splice(pendingPhotos.indexOf(row), 1);
+      return {};
+    }
+    if (path === "/institutions/review") { moderator(); return { json: directory }; }
+    if ((match = path.match(/^\/institutions\/review\/([\w-]+)$/))) {
+      moderator();
+      const row = directory.find(item => item.id === match[1]);
+      if (!row) throw new Problem(409, "This request is no longer pending.");
+      if (body.approved && row.kind !== "AFFILIATION" && !body.verifiedValue?.trim()) bad("Enter the verified value.");
+      directory.splice(directory.indexOf(row), 1);
+      return {};
+    }
     throw new Problem(404, "Not Found");
   }
 
   /** Spring's view: a bad token is refused even on public routes, and no token means a guest. */
   function spring(method, path, url, authorization, body, contentType) {
+    // While a test names a part of an address here, requests to it fail.
+    if (faults.failing && (path + url.search).includes(faults.failing)) throw new Problem(500, "Something went wrong. Try again.");
     let viewer;
     if (authorization !== undefined) {
       viewer = authorization.startsWith("Bearer ") ? tokens.get(authorization.slice(7)) : undefined;
@@ -667,7 +836,7 @@ export function createMock({ slow = 0, oldApi = false, proxyBearer = false, poll
   });
 
   return {
-    faults, seen, sessions, tokens, listings, documents, files, messages,
+    faults, seen, sessions, tokens, listings, documents, files, messages, resets, people,
     /** Ends a member's sessions on the server, as an admin or another device would. */
     revoke: email => { for (const [id, account] of sessions) if (account.email === email) sessions.delete(id); tokens.clear(); },
     /** Makes every issued token invalid while the sessions stay good, like a key rotation. */

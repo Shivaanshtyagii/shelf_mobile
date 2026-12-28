@@ -4,7 +4,9 @@ import {
 } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useMemberAction } from "@/features/account/session";
+import { watchSaved } from "@/features/library/bookmark";
 import type { Card, Listing, ListingPage } from "@/features/listings/model";
+import { watchFollowing } from "@/features/members/follow";
 import { api } from "@/lib/api";
 import { message } from "@/lib/errors";
 import { showToast } from "@/ui/feedback";
@@ -94,6 +96,8 @@ export type NoteDetail = {
   author: {
     display_name: string; photo?: string; verified: boolean; uploads: number; followers: number;
     following: boolean; saved: boolean;
+    /** An older API leaves these out. `rating` covers all of the author's notes. */
+    created_at?: string; downloads?: number; rating?: number | null; rating_count?: number;
   };
   activity: { views: number; downloads: number } & Partial<Likes>;
   related: Pick<Listing, "id" | "title">[];
@@ -111,51 +115,20 @@ export function noteRating(distribution: NoteDetail["distribution"]) {
   return { votes, average: (distribution.reduce((sum, row) => sum + row.stars * row.votes, 0) / votes).toFixed(1) };
 }
 
-export function useNote(id: string) {
-  const client = useQueryClient();
-  return useQuery({
-    queryKey: ["note", id],
-    queryFn: async ({ signal }) => {
-      // The server counts a view for `opened`, so background refreshes leave it out.
-      const opened = client.getQueryData(["note", id]) === undefined;
-      const keepLikes = watchLikes(client);
-      const detail = await api<NoteDetail>(`/notes/${id}${opened ? "?opened=true" : ""}`, { signal });
-      if (!hasLikes(detail.activity)) return detail;
-      const activity = keepLikes(id, detail.activity);
-      patchLikes(client, id, item => withLikes(item, activity));
-      return { ...detail, activity };
-    },
-  });
+export async function loadNote(client: QueryClient, id: string, signal: AbortSignal): Promise<NoteDetail> {
+  // The server counts a view for `opened`, so background refreshes leave it out.
+  const opened = client.getQueryData(["note", id]) === undefined;
+  const keepLikes = watchLikes(client), keepFollowing = watchFollowing(client), savedNow = watchSaved(client);
+  const answer = await api<NoteDetail>(`/notes/${id}${opened ? "?opened=true" : ""}`, { signal });
+  const author = keepFollowing(answer.note.ownerId, answer.author);
+  const detail = { ...answer, author: { ...author, saved: savedNow(id) ?? author.saved } };
+  if (!hasLikes(detail.activity)) return detail;
+  const activity = keepLikes(id, detail.activity);
+  patchLikes(client, id, item => withLikes(item, activity));
+  return { ...detail, activity };
 }
 
-/** Bookmark the note or follow its author. Both flip a flag on `author`. */
-export function useNoteToggle(id: string, field: "saved" | "following") {
+export function useNote(id: string) {
   const client = useQueryClient();
-  const asMember = useMemberAction();
-  const key = ["note", id];
-  function set(value: boolean) {
-    client.setQueryData<NoteDetail>(key, data => data && {
-      ...data, author: {
-        ...data.author, [field]: value,
-        followers: data.author.followers + (field === "following" ? (value ? 1 : -1) : 0),
-      },
-    });
-  }
-  const { mutate } = useMutation({
-    scope: { id: field + id },
-    mutationFn: (enabled: boolean) => api(`/notes/${id}/${field === "saved" ? "bookmark" : "follow"}?enabled=${enabled}`, { method: "PUT" }),
-    onMutate: async enabled => {
-      await client.cancelQueries({ queryKey: key });
-      set(enabled);
-    },
-    onSuccess: () => { if (field === "saved") void client.invalidateQueries({ queryKey: ["saved-notes"] }); },
-    onError: (error, enabled) => {
-      set(!enabled);
-      showToast(message(error));
-    },
-  });
-  return (current: boolean) => asMember(() => {
-    void Haptics.selectionAsync();
-    mutate(!current);
-  });
+  return useQuery({ queryKey: ["note", id], queryFn: ({ signal }) => loadNote(client, id, signal) });
 }

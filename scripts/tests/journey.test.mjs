@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test, { after } from "node:test";
 import { toasts } from "../test-native.mjs";
-import { load, pdfFile, photoFile, startApp, storedSession } from "./app.mjs";
+import { load, pdfFile, photoFile, startApp, startClassifier, storedSession } from "./app.mjs";
 
 const { mock, origin, session, api, ApiError } = await startApp();
 const { saveListing } = await load("features/listings/save.ts");
@@ -11,6 +11,8 @@ const { draftFrom } = await load("features/listings/draft.ts");
 const files = await load("lib/note-files.ts");
 const { queryClient } = await load("lib/query-client.ts");
 after(() => { queryClient.clear(); return mock.close(); });
+let score = 0;
+await startClassifier(() => score);
 
 const notes = (changes = {}) => ({
   ...draftFrom(), title: "Waves and optics", description: "Short notes.", materialType: "NOTES", examName: "JEE Main", subject: "Physics", topics: ["Waves"], ...changes,
@@ -27,7 +29,7 @@ test("sign up, verify, publish, discover, save, comment, read, sign out, relaunc
   const steps = [];
   const saved = await saveListing({ draft: notes(), files: [pdfFile()], publish: true }, new Map(), { onProgress: step => steps.push(step.label) });
   assert.equal(saved.status, "PENDING");
-  assert.deepEqual([...new Set(steps)], ["Checking the details", "Uploading", "Checking the file", "Publishing"]);
+  assert.deepEqual([...new Set(steps)], ["Checking the details", "Looking for explicit content", "Uploading", "Checking the file", "Publishing"]);
   assert.ok(!(await api("/explore?q=waves")).items.some(row => row.id === saved.id), "nothing appears before its check");
 
   await api("/listings/mine?drafts=false"); // The mock finishes the check after it is first seen here.
@@ -85,13 +87,15 @@ test("drafts, edits and stale revisions", async () => {
   await assert.rejects(api("/listings/n0"), status(404), "someone else's listing can't be opened for editing");
 });
 
-test("photos of an item keep their order and are flagged for a person to check", async () => {
+test("photos of an item keep their order and carry what this phone saw", async () => {
+  score = 0.12;
   const photos = [photoFile(), photoFile(), photoFile()];
   const saved = await saveListing({ draft: item(), files: photos, publish: true }, new Map());
   assert.equal(saved.extraPhotoCount, 2);
   const stored = mock.listings.find(row => row.id === saved.id);
   assert.equal(stored.clientSignals.length, 3);
-  assert.ok(stored.clientSignals.every(signal => signal.clientFlagHint));
+  assert.ok(stored.clientSignals.every(signal => signal.maxScore === 0.12 && !signal.clientFlagHint && signal.scannerVersion === "NSFWJS-MobileNetV2"));
+  score = 0;
 });
 
 test("refused words stop before any upload, and a rejected file never becomes a listing", async () => {

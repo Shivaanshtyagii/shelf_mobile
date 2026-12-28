@@ -10,7 +10,10 @@
     "backgroundColor": "#FFFDF6",
     "ios": {
       "bundleIdentifier": "in.shelfhub.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "associatedDomains": [
+        "applinks:shelfhub.in"
+      ]
     },
     "android": {
       "package": "in.shelfhub.app",
@@ -19,7 +22,34 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": true
+      "predictiveBackGestureEnabled": true,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "shelfhub.in",
+              "pathPrefix": "/notes/"
+            },
+            {
+              "scheme": "https",
+              "host": "shelfhub.in",
+              "pathPrefix": "/members/"
+            },
+            {
+              "scheme": "https",
+              "host": "shelfhub.in",
+              "pathPrefix": "/u/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "plugins": [
       "expo-router",
@@ -39,8 +69,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "ShelfHub uses the photos you choose for your listings and profile.",
-          "cameraPermission": false,
+          "photosPermission": "ShelfHub uses the photos you choose for your notes, listings and profile.",
+          "cameraPermission": "ShelfHub uses the camera to photograph pages and items you share.",
           "microphonePermission": false
         }
       ]

@@ -4,6 +4,7 @@ import { routeId } from "@/lib/route-id";
 import { BadLink } from "@/ui/bad-link";
 
 export default function NoteRoute() {
-  const id = routeId(useLocalSearchParams<"/notes/[id]">().id);
-  return id ? <NoteScreen id={id} /> : <BadLink />;
+  const { id, comment } = useLocalSearchParams<{ id: string; comment?: string }>();
+  const note = routeId(id);
+  return note ? <NoteScreen key={note} id={note} shared={routeId(comment)} /> : <BadLink />;
 }

@@ -1,5 +1,6 @@
 import { FlashList } from "@shopify/flash-list";
 import { ActivityIndicator, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
+import { BuddyTip } from "@/features/buddy/buddy-tip";
 import { message } from "@/lib/errors";
 import { Button, Divider } from "@/ui/controls";
 import { Notice } from "@/ui/feedback";
@@ -43,6 +44,7 @@ export function Discover() {
         ListHeaderComponent={
           <>
             <SearchHeader key={query.q} />
+            <View style={styles.tip}><BuddyTip screen="discover" /></View>
             {!filtered && explore.isPending && <ShelfSkeleton />}
             {shelved.length > 0 && <Shelf notes={shelved} />}
             {rows.length > 0 && <Text variant="heading" accessibilityRole="header" style={styles.heading}>
@@ -76,6 +78,7 @@ function Separator() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   updating: { opacity: 0.55 },
+  tip: { paddingHorizontal: gutter, paddingBottom: space.sm },
   heading: { paddingHorizontal: gutter, paddingTop: space.xl, paddingBottom: space.xs },
   loading: { paddingTop: space.lg },
   separator: { paddingHorizontal: gutter },
