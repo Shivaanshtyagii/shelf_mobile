@@ -13,6 +13,8 @@ export type Environment = {
   apiUrl: string;
   authUrl: string | undefined;
   webUrl: string;
+  /** The website's way to Neon Auth. Some mobile networks can't reach Neon itself. Release builds only. */
+  authRelayUrl: string | undefined;
   /** Why member actions are off in this build, or undefined when they work. */
   memberGap: "auth-url" | "proxy-bearer" | undefined;
   googleAuth: boolean;
@@ -80,7 +82,7 @@ export function readEnvironment(env: PublicEnv, development: boolean): { environ
 
   const memberGap = !authUrl ? "auth-url" : proxied && env.EXPO_PUBLIC_PROXY_BEARER !== "true" ? "proxy-bearer" : undefined;
   return {
-    environment: { apiUrl, authUrl, webUrl, memberGap, googleAuth: !memberGap && env.EXPO_PUBLIC_GOOGLE_AUTH === "true", googlePlaces, googleMapsKey },
+    environment: { apiUrl, authUrl, webUrl, authRelayUrl: !development && proxied && authUrl ? new URL(webUrl).origin + "/api/mobile-auth" : undefined, memberGap, googleAuth: !memberGap && env.EXPO_PUBLIC_GOOGLE_AUTH === "true", googlePlaces, googleMapsKey },
     problems,
   };
 }
