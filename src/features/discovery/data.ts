@@ -16,9 +16,9 @@ import { exploreParams, type ExploreQuery } from "./query";
 type Pages = InfiniteData<ListingPage, number>;
 
 /** Loads one page of cards for any feed, and brings each note's likes up to date everywhere else they are cached. */
-export async function loadFeedPage(client: QueryClient, path: string, signal: AbortSignal): Promise<ListingPage> {
+export async function loadFeedPage(client: QueryClient, path: string, signal: AbortSignal, guests = false): Promise<ListingPage> {
   const keepLikes = watchLikes(client);
-  const page = await api<ListingPage>(path, { signal });
+  const page = await api<ListingPage>(path, { signal, guests });
   const items = page.items.map(card => {
     if (!card.metrics) return card;
     const metrics = keepLikes(card.id, card.metrics);
@@ -39,7 +39,7 @@ export function useExplore(query: ExploreQuery) {
   const client = useQueryClient();
   return useInfiniteQuery({
     queryKey: ["explore", query],
-    queryFn: ({ pageParam, signal }) => loadFeedPage(client, "/explore?" + exploreParams(query, pageParam), signal),
+    queryFn: ({ pageParam, signal }) => loadFeedPage(client, "/explore?" + exploreParams(query, pageParam), signal, true),
     initialPageParam: 0,
     getNextPageParam: nextFeedPage,
     placeholderData: keepPreviousData,

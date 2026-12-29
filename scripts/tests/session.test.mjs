@@ -275,3 +275,48 @@ test("only the exact return address yields a verifier", () => {
     `shelfhub://auth/google?${name}=abcdefgh1&${name}=abcdefgh2`, `shelfhub://auth/google?error=access_denied&${name}=abcdefgh1`, "shelfhub://auth/google", "nonsense",
   ]) assert.equal(google.returnVerifier(link), undefined, link);
 });
+
+test("when sign-in can't be reached, public notes still load and the message names sign-in", async t => {
+  await riya();
+  const real = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url).includes("/auth/token")) throw new TypeError("Network request failed");
+    return real(url, options);
+  });
+  assert.ok((await api("/explore?page=0&size=20", { guests: true })).items.length);
+  await assert.rejects(api("/auth/me"), failsWith(503, "AUTH_UNREACHABLE"));
+  assert.ok(session.currentSession(), "still signed in");
+});
+
+test("a sign-in server that never answers delays public notes only briefly", async t => {
+  await riya();
+  const real = globalThis.fetch;
+  let release;
+  t.mock.method(globalThis, "fetch", (url, options) => String(url).includes("/auth/token")
+    ? new Promise((_, reject) => { release = () => reject(new TypeError("gone")); }) : real(url, options));
+  assert.equal(await session.optionalToken(20), undefined);
+  release();
+});
+
+test("repeated failures stop asking the sign-in server, then try again after the wait", async t => {
+  await riya();
+  let now = Date.now(), calls = 0, down = true;
+  t.mock.method(Date, "now", () => now);
+  const real = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url).includes("/auth/token")) { calls++; if (down) throw new TypeError("Network request failed"); }
+    return real(url, options);
+  });
+  for (let i = 0; i < 20; i++) await assert.rejects(api("/auth/me"), failsWith(503, "AUTH_UNREACHABLE"));
+  assert.equal(calls, 3);
+  assert.ok((await api("/explore?page=0&size=20", { guests: true })).items.length, "public notes still load");
+  assert.equal(calls, 3);
+  now += 10_001;
+  await assert.rejects(api("/auth/me"));
+  await assert.rejects(api("/auth/me"));
+  assert.equal(calls, 4, "one more try, then a longer wait");
+  now += 20_001;
+  down = false;
+  assert.equal((await api("/auth/me")).displayName, "Riya Sen");
+  assert.equal(calls, 5);
+});

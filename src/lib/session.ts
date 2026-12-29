@@ -2,7 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { authUrl, memberGapText, webUrl } from "./config";
 import { ApiError, Cancelled } from "./errors";
-import { limited } from "./request";
+import { limited, pause } from "./request";
 import { jwtExpiry, jwtIssuer, sessionCookie } from "./tokens";
 
 /** A Keychain/Keystore key for this Neon branch only, so a development session never reaches production or the reverse. */
@@ -17,6 +17,8 @@ const unscopedKey = "shelfhub.session";
 let session: string | null = null;
 let jwt: { token: string; expiresAt: number } | undefined;
 let minting: Promise<string | undefined> | undefined;
+/** Failed refreshes in a row. After the third, requests stop asking Neon until `until`. */
+let outage: { failures: number; until: number; error?: unknown } = { failures: 0, until: 0 };
 /** Aborted when the current account ends, which stops everything still running for it. */
 let account = new AbortController();
 /** Storage writes happen in order, so a slow save can never land after the sign-out that followed it. */
@@ -28,6 +30,7 @@ function setSession(next: string | null) {
   session = next;
   jwt = undefined;
   minting = undefined;
+  outage = { failures: 0, until: 0 };
   listeners.forEach(listener => listener());
 }
 
@@ -90,9 +93,13 @@ export async function authRequest(path: string, { cookie, body, signal }: AuthRe
   if (cookie) headers.Cookie = cookie;
   if (body) headers["Content-Type"] = "application/json";
   return limited({ signal }, async signal => {
+    // Without a name of its own, this failure would read as "Couldn't connect to ShelfHub".
     const response = await fetch(authUrl + path, {
       method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined, signal,
       credentials: "omit", // Keep the session out of the unencrypted system cookie jar.
+    }).catch(error => {
+      if (signal.aborted) throw error;
+      throw new ApiError(503, "Couldn’t reach ShelfHub sign-in. Check your connection and try again.", "AUTH_UNREACHABLE");
     });
     const data: unknown = await response.json().catch(() => null);
     return { ok: response.ok, status: response.status, setCookie: response.headers.get("set-cookie"), data };
@@ -183,6 +190,23 @@ export async function signOut() {
   return { revoked };
 }
 
+/** Waits 10, 20, 40 and then 60 seconds between tries while sign-in stays down, however many screens ask. */
+async function refresh(cookie: string) {
+  if (Date.now() < outage.until) throw outage.error;
+  try {
+    const token = await mint(cookie);
+    if (session === cookie) outage = { failures: 0, until: 0 };
+    return token;
+  } catch (error) {
+    if (session === cookie && !(error instanceof Cancelled)) {
+      const failures = outage.failures + 1;
+      const wait = failures < 3 ? 0 : Math.min(60_000, 10_000 * 2 ** (failures - 3));
+      outage = { failures, until: Date.now() + wait, error };
+    }
+    throw error;
+  }
+}
+
 async function mint(cookie: string) {
   const response = await authRequest("/token", { cookie });
   if (session !== cookie) return undefined;
@@ -205,10 +229,27 @@ async function mint(cookie: string) {
 export async function accessToken({ rejected }: { rejected?: string } = {}) {
   if (!session) return undefined;
   if (jwt && jwt.token !== rejected && jwt.expiresAt - 60_000 > Date.now()) return jwt.token;
-  const current = minting ??= mint(session);
+  const current = minting ??= refresh(session);
   try {
     return await current;
   } finally {
     if (minting === current) minting = undefined;
+  }
+}
+
+/**
+ * A token for something guests can read too. When sign-in is down or slow, this answers undefined, so the
+ * request goes out as a guest's instead of failing. The refresh carries on for whoever asks next.
+ */
+export async function optionalToken(patience = 5000) {
+  const token = accessToken().catch(error => {
+    if (error instanceof Cancelled) throw error;
+    return undefined;
+  });
+  const waited = new AbortController();
+  try {
+    return await Promise.race([token, pause(patience, waited.signal).then(() => undefined, () => undefined)]);
+  } finally {
+    waited.abort();
   }
 }

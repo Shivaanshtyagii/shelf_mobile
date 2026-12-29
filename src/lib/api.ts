@@ -2,9 +2,9 @@ import { storageDestination } from "./storage-plan";
 import { apiUrl } from "./config";
 import { ApiError } from "./errors";
 import { limited, type Limits } from "./request";
-import { accessToken, accountSignal } from "./session";
+import { accessToken, accountSignal, optionalToken } from "./session";
 
-type RequestOptions = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; signal?: AbortSignal; timeout?: number };
+type RequestOptions = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; signal?: AbortSignal; timeout?: number; /** Guests can read this too, so a sign-in outage must not stop it. */ guests?: boolean };
 
 const fallbacks: Record<number, string> = {
   401: "Sign in to continue.",
@@ -40,9 +40,9 @@ export function readAnswer(status: number, contentType: string, text: string) {
  * Runs a request as the current member, or as a guest. A 401 means the server did nothing,
  * so any request can safely be sent once more with a new token.
  */
-export async function withToken<T>(limits: Limits, send: (token: string | undefined, signal: AbortSignal) => Promise<T>, status: (result: T) => number): Promise<T> {
+export async function withToken<T>(limits: Limits, send: (token: string | undefined, signal: AbortSignal) => Promise<T>, status: (result: T) => number, guests = false): Promise<T> {
   return limited({ ...limits, ended: accountSignal() }, async signal => {
-    const token = await accessToken();
+    const token = await (guests ? optionalToken() : accessToken());
     if (signal.aborted) throw new Error("aborted");
     const result = await send(token, signal);
     if (status(result) !== 401 || !token) return result;
@@ -69,7 +69,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     const response = await request(path, options, token, signal, "follow");
     // Follow, bookmark and delete answer with an empty body.
     return { status: response.status, type: response.headers.get("content-type") ?? "", text: await response.text() };
-  }, ({ status }) => status);
+  }, ({ status }) => status, options.guests);
   return readAnswer(answer.status, answer.type, answer.text) as T;
 }
 
