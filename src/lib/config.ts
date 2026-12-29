@@ -14,7 +14,7 @@ const { environment, problems } = readEnvironment({
 // Refuse to start rather than send an account or a file to the wrong place. `npm run check-env` finds this before a build.
 if (problems.length) throw new Error("ShelfHub settings need fixing. " + problems.join(" "));
 
-export const { apiUrl, authUrl, webUrl, memberGap, googleAuth, googlePlaces, googleMapsKey } = environment;
+export const { apiUrl, authUrl, authRelayUrl, webUrl, memberGap, googleAuth, googlePlaces, googleMapsKey } = environment;
 
 /** What to tell someone who can't sign in, in words that don't blame them. */
 export const memberGapText = memberGap === "auth-url"

@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
-import { authUrl, memberGapText, webUrl } from "./config";
+import { authRelayUrl, authUrl, memberGapText, webUrl } from "./config";
 import { ApiError, Cancelled } from "./errors";
 import { limited, pause } from "./request";
 import { jwtExpiry, jwtIssuer, sessionCookie } from "./tokens";
@@ -94,10 +94,16 @@ export async function authRequest(path: string, { cookie, body, signal }: AuthRe
   if (body) headers["Content-Type"] = "application/json";
   return limited({ signal }, async signal => {
     // Without a name of its own, this failure would read as "Couldn't connect to ShelfHub".
-    const response = await fetch(authUrl + path, {
+    const send = (base: string | undefined) => fetch(base + path, {
       method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined, signal,
       credentials: "omit", // Keep the session out of the unencrypted system cookie jar.
-    }).catch(error => {
+    });
+    // A website without the relay answers 404, and has not passed anything on.
+    const ask = async () => {
+      const relayed = authRelayUrl ? await send(authRelayUrl) : undefined;
+      return relayed && relayed.status !== 404 ? relayed : send(authUrl);
+    };
+    const response = await ask().catch(error => {
       if (signal.aborted) throw error;
       throw new ApiError(503, "Couldn’t reach ShelfHub sign-in. Check your connection and try again.", "AUTH_UNREACHABLE");
     });
