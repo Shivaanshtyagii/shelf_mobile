@@ -1,6 +1,6 @@
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Share, StyleSheet, View } from "react-native";
+import { Share, StyleSheet, View } from "react-native";
 import { useMember, useMemberAction } from "@/features/account/session";
 import { noteRating } from "@/features/discovery/data";
 import { useToggleSaved } from "@/features/library/bookmark";
@@ -12,7 +12,7 @@ import { keysOf } from "@/lib/keys-of";
 import { Avatar } from "@/ui/avatar";
 import { Button, Chip, Divider, IconButton } from "@/ui/controls";
 import { Notice } from "@/ui/feedback";
-import { Field } from "@/ui/field";
+import { FilterBar, SearchBox } from "@/ui/filters";
 import { Loading, Page } from "@/ui/page";
 import { RowLink } from "@/ui/row-link";
 import { Text } from "@/ui/text";
@@ -107,15 +107,11 @@ function Notes({ notes }: { notes: ProfileNote[] }) {
       <Text variant="heading" accessibilityRole="header">Notes</Text>
       {notes.length > 1 && (
         <>
-          <Field label="Search these notes" placeholder="Title or subject" value={filter.search} onChangeText={search => change({ search })} maxLength={120} returnKeyType="search" />
-          {subjects.length > 1 && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips}>
-              {["", ...subjects].map(subject => <Chip key={subject} label={subject || "All subjects"} selected={filter.subject === subject} onPress={() => change({ subject })} />)}
-            </ScrollView>
-          )}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips}>
-            {keysOf(noteSorts).map(sort => <Chip key={sort} label={noteSorts[sort]} selected={filter.sort === sort} onPress={() => change({ sort })} />)}
-          </ScrollView>
+          <SearchBox live value={filter.search} label="Search these notes" placeholder="Title or subject" onSearch={search => change({ search })} />
+          <FilterBar bleed applied={filter} cleared={{ ...noFilter, search: filter.search }} onApply={change} action="Show notes" groups={draft => [
+            { pill: "Sort by", title: "Sort by", options: keysOf(noteSorts), labels: noteSorts, value: draft.sort, initial: noFilter.sort, pick: sort => ({ ...draft, sort: sort as NoteFilter["sort"] }) },
+            { pill: "Subject", title: "Subject", options: subjects.length > 1 ? subjects : [], value: draft.subject, pick: subject => ({ ...draft, subject }) },
+          ]} />
         </>
       )}
       {found.length === 0 ? <Notice title="No notes match" action="Clear filters" onAction={() => change(noFilter)}>Try another word or subject.</Notice> : (
@@ -145,7 +141,6 @@ const styles = StyleSheet.create({
   name: { flex: 1 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
   section: { gap: space.md },
-  chips: { gap: space.sm },
   start: { alignSelf: "flex-start", paddingTop: space.sm },
   row: { gap: 2, paddingVertical: space.md },
   note: { flexDirection: "row", alignItems: "center", gap: space.sm },

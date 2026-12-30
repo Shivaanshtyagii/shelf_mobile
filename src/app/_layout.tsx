@@ -41,10 +41,6 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: colors.paper },
           }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="filters" options={{
-              // One height only: with several, the content is laid out for the tallest and the buttons fall off screen.
-              headerShown: false, presentation: "formSheet", sheetAllowedDetents: [0.85], sheetGrabberVisible: true, sheetCornerRadius: 20,
-            }} />
             <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
           </Stack>
           <ClassifierHost />

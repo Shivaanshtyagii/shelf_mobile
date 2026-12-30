@@ -13,9 +13,9 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf="graduationcap" md="school" />
         <NativeTabs.Trigger.Label>Campus</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="saved">
-        <NativeTabs.Trigger.Icon sf="bookmark" md="bookmark" />
-        <NativeTabs.Trigger.Label>Saved</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="create">
+        <NativeTabs.Trigger.Icon sf="plus.circle" md="add_circle" />
+        <NativeTabs.Trigger.Label>Create</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="you">
         <NativeTabs.Trigger.Icon sf="person" md="person" />

@@ -43,7 +43,7 @@ export function Discover() {
         style={explore.isPlaceholderData && styles.updating}
         ListHeaderComponent={
           <>
-            <SearchHeader key={query.q} />
+            <SearchHeader key={query.q} published={explore.data?.pages[0]?.exploreFilters} />
             <View style={styles.tip}><BuddyTip screen="discover" /></View>
             {!filtered && explore.isPending && <ShelfSkeleton />}
             {shelved.length > 0 && <Shelf notes={shelved} />}

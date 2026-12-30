@@ -26,10 +26,10 @@ import { itemConditions, materialTypes, saleTypes, scopeLabels, type Listing, ty
 import { saveListing, type SaveProgress } from "./save";
 
 /** Share something new, or edit an existing listing when there is an id. */
-export function ListingEditor({ id }: { id?: string }) {
+export function ListingEditor({ id, scope }: { id?: string; scope?: Scope }) {
   return (
     <MembersOnly title="Share your notes" reason="Sign in to publish notes and see how they do.">
-      {id ? <ExistingListing id={id} /> : <ListingForm />}
+      {id ? <ExistingListing id={id} /> : <ListingForm scope={scope} />}
     </MembersOnly>
   );
 }
@@ -46,12 +46,12 @@ function ExistingListing({ id }: { id: string }) {
   return <ListingForm key={id} original={listing.data} />;
 }
 
-function ListingForm({ original }: { original?: Listing }) {
+function ListingForm({ original, scope = "EXPLORE" }: { original?: Listing; scope?: Scope }) {
   const router = useRouter();
   const refresh = useRefreshListings();
   const capabilities = useCapabilities();
   const college = useCollege();
-  const [draft, setDraft] = useState<Draft>(() => draftFrom(original));
+  const [draft, setDraft] = useState<Draft>(() => original ? draftFrom(original) : { ...draftFrom(), scope });
   const [files, setFiles] = useState<Attachment[]>([]);
   const [pages, setPages] = useState<ScanPage[]>([]);
   const discardCopies = () => discard([...files, ...pages].map(copy => copy.uri));
@@ -97,7 +97,7 @@ function ListingForm({ original }: { original?: Listing }) {
   }
 
   return (
-    <Page title={published ? "Edit listing" : original ? "Edit draft" : "Share notes"}>
+    <Page title={published ? "Edit listing" : original ? "Edit draft" : physical ? "List an item" : "Share notes"}>
       <BuddyTip screen="upload" />
       <View style={styles.form} pointerEvents={busy ? "none" : "auto"}>
         {!published && <Choices title="Where to share" required options={keysOf(scopeLabels)} labels={scopeLabels} value={draft.scope} onChange={scope => scope && moveTo(scope)} />}

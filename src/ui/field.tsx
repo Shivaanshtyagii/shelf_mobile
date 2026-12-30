@@ -21,9 +21,9 @@ export function Field({ label, hint, ref, prose = false, style, ...props }: Text
 
 const collapsed = 12;
 
-/** One choice out of a list, as chips. Tapping the current one clears it, unless the choice is `required`. */
+/** One choice out of a list, as chips. Leave out `title` where the screen already says it. Tapping the current one clears it, unless the choice is `required`. */
 export function Choices<T extends string>({ title, options, value, onChange, labels, required = false }: {
-  title: string; options: readonly T[]; value: T | ""; onChange: (value: T | "") => void; labels?: Partial<Record<T, string>>; required?: boolean;
+  title?: string; options: readonly T[]; value: T | ""; onChange: (value: T | "") => void; labels?: Partial<Record<T, string>>; required?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   if (!options.length) return null;
@@ -31,7 +31,7 @@ export function Choices<T extends string>({ title, options, value, onChange, lab
   const shown = expanded ? all : all.filter((option, index) => index < collapsed || option === value);
   return (
     <View style={styles.section}>
-      <Text variant="heading" accessibilityRole="header">{title}</Text>
+      {title && <Text variant="heading" accessibilityRole="header">{title}</Text>}
       <View style={styles.choices}>
         {shown.map(option => (
           <Chip key={option} label={labels?.[option] ?? option} selected={option === value} onPress={() => {
