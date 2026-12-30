@@ -3,7 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { BuddySetting } from "@/features/buddy/buddy-tip";
 import { useCounts } from "@/features/listings/data";
-import { useUnread } from "@/features/messages/data";
+import { MessagesButton } from "@/features/messages/messages-button";
 import { OwnAvatar } from "@/features/messages/peer-avatar";
 import { message } from "@/lib/errors";
 import { count } from "@/lib/format";
@@ -35,7 +35,7 @@ export function You() {
   return (
     <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingTop }}>
       <View style={styles.column}>
-        <Text variant="title" accessibilityRole="header">You</Text>
+        <View style={styles.top}><Text variant="title" accessibilityRole="header">You</Text><MessagesButton /></View>
         {!signedIn ? (
           <><SignInNotice title="Join the conversation">Share, save and discuss notes with your ShelfHub account.</SignInNotice><BuddySetting /></>
         ) : (
@@ -55,7 +55,6 @@ export function You() {
                 <Button title="Verify email" busy={sendCode.isPending} onPress={() => sendCode.mutate(email)} />
               </View>
             )}
-            <Button title="Share notes" onPress={() => router.push("/upload")} />
             <Menu memberId={member.data?.id} moderator={member.data?.role === "MODERATOR"} />
             <BuddySetting />
             <Button title="Sign out" quiet busy={signOut.isPending} onPress={() => signOut.mutate()} />
@@ -69,11 +68,10 @@ export function You() {
 /** Numbers are extra here. A row still opens its screen when they don't load, and that screen explains the fault. */
 function Menu({ memberId, moderator }: { memberId?: string; moderator: boolean }) {
   const counts = useCounts().data;
-  const unread = useUnread().data;
   const college = useCollege().data;
   const rows: [string, Href, string | undefined][] = [
     ["My listings", "/listings", counts && `${counts.published} shared`],
-    ["Messages", "/messages", unread ? `${unread} new` : undefined],
+    ["Saved", "/saved", undefined],
     ["Pickups and reports", "/activity", undefined],
     ["Edit profile", "/profile", undefined],
     ["College", "/college", college?.status === "VERIFIED" ? "Verified" : college && "Not verified"],
@@ -99,6 +97,7 @@ function Menu({ memberId, moderator }: { memberId?: string; moderator: boolean }
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   column: { ...column, gap: space.lg, paddingVertical: space.lg },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginRight: -11 },
   member: { flexDirection: "row", alignItems: "center", gap: space.lg },
   name: { flex: 1, gap: space.xs },
   unverified: { gap: space.md },

@@ -10,7 +10,7 @@ import { count, price } from "@/lib/format";
 import { keysOf } from "@/lib/keys-of";
 import { Button, Chip, Divider } from "@/ui/controls";
 import { Notice } from "@/ui/feedback";
-import { Choices, Field } from "@/ui/field";
+import { FilterBar, SearchBox, Segments } from "@/ui/filters";
 import { Loading } from "@/ui/page";
 import { usePullToRefresh } from "@/ui/pull-to-refresh";
 import { Text } from "@/ui/text";
@@ -36,7 +36,6 @@ function Listings({ startWithDrafts }: { startWithDrafts: boolean }) {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const [drafts, setDrafts] = useState(startWithDrafts);
-  const [text, setText] = useState("");
   const [title, setTitle] = useState("");
   const [scope, setScope] = useState<Scope | "">("");
   const [since, setSince] = useState(() => Date.now());
@@ -77,14 +76,13 @@ function Listings({ startWithDrafts }: { startWithDrafts: boolean }) {
       ListHeaderComponent={
         <View style={styles.header}>
           <Text variant="title" accessibilityRole="header">My listings</Text>
-          <Button title="Share notes" onPress={() => router.push("/upload")} />
+          <Button title="Create a listing" onPress={() => router.dismissTo("/create")} />
           {counts.data && <Text variant="meta">{count(counts.data.views, "view")} on your notes, {count(counts.data.followers, "follower")}</Text>}
-          <View style={styles.chips}>
-            <Chip label={label("Shared", counts.data && counts.data.published + counts.data.pending)} selected={!drafts} onPress={() => setDrafts(false)} />
-            <Chip label={label("Drafts", counts.data?.drafts)} selected={drafts} onPress={() => setDrafts(true)} />
-          </View>
-          <Field label="Find by title" value={text} onChangeText={setText} maxLength={120} returnKeyType="search" onSubmitEditing={() => setTitle(text.trim())} onBlur={() => setTitle(text.trim())} />
-          <Choices title="Shared in" options={keysOf(scopeLabels)} labels={scopeLabels} value={scope} onChange={setScope} />
+          <Segments options={{ shared: label("Shared", counts.data && counts.data.published + counts.data.pending), drafts: label("Drafts", counts.data?.drafts) }}
+            value={drafts ? "drafts" : "shared"} onChange={value => setDrafts(value === "drafts")} />
+          <SearchBox value={title} label="Search my listings" placeholder="Search by title" onSearch={setTitle} />
+          <FilterBar<Scope | ""> bleed applied={scope} cleared="" onApply={value => setScope(value)} action="Show listings"
+            groups={draft => [{ pill: "Shared in", title: "Shared in", options: keysOf(scopeLabels), labels: scopeLabels, value: draft, pick: value => value as Scope | "" }]} />
         </View>
       }
       ListEmptyComponent={

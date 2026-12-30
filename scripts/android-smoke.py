@@ -80,19 +80,19 @@ def main():
     tap("Save note")
     find("Remove from saved")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    tap("You")
     tap("Saved")
     find(TITLE)
     print("PASS  Note detail and saved library", flush=True)
     tap(TITLE)
     tap("Remove from saved")
     find("Save note")
+    # Back leaves the note, then Saved, and never the app.
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    tap("You")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
     tap("Sign out")
     find("Sign in")
-    tap("Saved")
-    find("Keep notes for later")
-    print("PASS  Remove bookmark, logout and guest library", flush=True)
+    print("PASS  Remove bookmark, back and logout", flush=True)
     tap("Discover")
 
 

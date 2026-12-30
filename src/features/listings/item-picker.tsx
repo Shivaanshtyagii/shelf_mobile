@@ -12,8 +12,8 @@ export function ItemPicker({ catalog, category, subcategory, item, onPick }: Pic
   return (
     <>
       <Choices title="Category" options={[...new Set(catalog.map(row => row.category))]} value={category} onChange={value => onPick("category", value)} />
-      <Choices key={category} title="Type" options={[...new Set(inCategory.map(row => row.subcategory))]} value={subcategory} onChange={value => onPick("subcategory", value)} />
-      <Choices key={category + subcategory} title="Item" options={items.map(row => row.code)} labels={Object.fromEntries(items.map(row => [row.code, row.item]))}
+      <Choices key={"type " + category} title="Type" options={[...new Set(inCategory.map(row => row.subcategory))]} value={subcategory} onChange={value => onPick("subcategory", value)} />
+      <Choices key={"item " + category + subcategory} title="Item" options={items.map(row => row.code)} labels={Object.fromEntries(items.map(row => [row.code, row.item]))}
         value={item} onChange={value => onPick("item", value)} />
     </>
   );

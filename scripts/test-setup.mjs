@@ -22,6 +22,8 @@ registerHooks({
         if (existsSync(fileURLToPath(mapped + extension))) return next(pathToFileURL(fileURLToPath(mapped + extension)).href, context);
       }
     }
+    // Metro reads JSON without being told. Node wants it said.
+    if (mapped?.endsWith(".json")) return { ...next(mapped, context), importAttributes: { type: "json" } };
     return next(mapped ?? specifier, context);
   },
 });

@@ -221,5 +221,7 @@ With the emulator free, `./"Open ShelfHub Demo.command" --test` and then `python
 - Signing out removes private queries, downloads and copies of picked files, and stops running uploads.
 - Search runs on submit and queries stay fresh for five minutes, to keep the database asleep when nothing changes. Messages are checked every 30 seconds, only while someone is there.
 - Photos and sample pages are screened on the phone with the website's own model, inside a hidden web view that exists only while it works. Nothing leaves the phone for that. The server scans again and has the last word.
+- Every list uses `SearchBox` and `FilterBar` from `src/ui/filters.tsx`. A new list describes its filters as groups instead of drawing its own.
+- Keep `predictiveBackGestureEnabled` off. React Native 0.88 handles back itself only on Android 16, so with it on, the back swipe closes the app on Android 13 to 15.
 - Never point tests or the mock at a hosted database.
 - Payments are on hold. Paid notes show their price and a preview, with no checkout.
